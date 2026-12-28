@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e3a8a">
+  <meta name="description" content="Official RSVP for Pre-Vibrant Bio-Venture Connect, 9–10 January 2027 at GBU Gandhinagar.">
+  <title>Official RSVP | Pre-Vibrant Bio-Venture Connect</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      color: #172554;
+      background: #f8fafc;
+      --blue: #1e3a8a;
+      --teal: #0f766e;
+      --emerald: #059669;
+      --amber: #d97706;
+      --ink: #172554;
+      --muted: #64748b;
+      --line: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: #f8fafc;
+      color: var(--ink);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #fbbf24;
+      outline-offset: 3px;
+    }
+
+    .page-shell {
+      width: min(100% - 40px, 1120px);
+      margin: 0 auto;
+      padding: 34px 0 56px;
+    }
+
+    .banner {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      min-height: 300px;
+      padding: clamp(28px, 5vw, 52px);
+      border-radius: 24px;
+      background: linear-gradient(115deg, #1e3a8a 0%, #155e75 58%, #0f766e 100%);
+      box-shadow: 0 18px 45px rgb(30 58 138 / 18%);
+      color: #ffffff;
+    }
+
+    .banner-copy {
+      position: relative;
+      z-index: 1;
+      width: min(100%, 810px);
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-bottom: 20px;
+    }
+
+    .banner-badge {
+      display: inline-flex;
+      min-height: 30px;
+      align-items: center;
+      padding: 6px 11px;
+      border: 1px solid rgb(255 255 255 / 28%);
+      border-radius: 999px;
+      background: rgb(255 255 255 / 12%);
+      color: #ffffff;
+      font-size: 0.68rem;
+      font-weight: 850;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .banner-badge.deadline {
+      border-color: rgb(253 230 138 / 50%);
+      background: rgb(217 119 6 / 24%);
+      color: #ffedbd;
+      letter-spacing: 0.03em;
+      text-transform: none;
+    }
+
+    .banner h1 {
+      max-width: 760px;
+      margin: 0;
+      color: #ffffff;
+      font-size: clamp(2rem, 5vw, 3.65rem);
+      font-weight: 820;
+      letter-spacing: -0.055em;
+      line-height: 1.04;
+    }
+
+    .banner-subtitle {
+      max-width: 740px;
+      margin: 13px 0 0;
+      color: #e0f2fe;
+      font-size: clamp(1rem, 1.8vw, 1.25rem);
+      font-weight: 650;
+      line-height: 1.45;
+    }
+
+    .organizers {
+      max-width: 740px;
+      margin: 19px 0 0;
+      color: rgb(255 255 255 / 86%);
+      font-size: 0.91rem;
+      line-height: 1.55;
+    }
+
+    .organizers strong {
+      color: #ffffff;
+      font-weight: 750;
+    }
+
+    .orbit-art {
+      position: absolute;
+      z-index: 0;
+      top: 50%;
+      right: 14px;
+      width: min(34%, 365px);
+      height: auto;
+      transform: translateY(-50%);
+      opacity: 0.8;
+      pointer-events: none;
+    }
+
+    .info-strip {
+      display: grid;
+      grid-template-columns: 0.78fr 1.15fr 1.55fr;
+      gap: 12px;
+      margin: 16px 0 25px;
+    }
+
+    .info-card {
+      display: flex;
+      min-width: 0;
+      gap: 12px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #ffffff;
+      box-shadow: 0 5px 18px rgb(15 23 42 / 3%);
+    }
+
+    .info-icon {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 11px;
+      background: #ecfdf5;
+      color: var(--emerald);
+    }
+
+    .info-card:nth-child(2) .info-icon {
+      background: #eff6ff;
+      color: var(--blue);
+    }
+
+    .info-card:nth-child(3) .info-icon {
+      background: #fff7ed;
+      color: var(--amber);
+    }
+
+    .info-label {
+      display: block;
+      margin: 1px 0 5px;
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 850;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .info-value {
+      display: block;
+      color: #334155;
+      font-size: 0.84rem;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .info-contact {
+      font-weight: 500;
+    }
+
+    .form-card {
+      padding: clamp(22px, 4vw, 38px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #ffffff;
+      box-shadow: 0 12px 35px rgb(15 23 42 / 5%);
+    }
+
+    .form-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .form-heading h2 {
+      margin: 0;
+      color: var(--blue);
+      font-size: clamp(1.35rem, 3vw, 1.75rem);
+      letter-spacing: -0.035em;
+    }
+
+    .required-note {
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .required-note span {
+      color: #dc2626;
+      font-weight: 800;
+    }
+
+    .attendance-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0 0 24px;
+      padding: 0;
+      border: 0;
+    }
+
+    .attendance-options legend {
+      margin-bottom: 10px;
+      color: #334155;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .choice-card {
+      position: relative;
+      display: flex;
+      min-height: 88px;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 16px;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+    }
+
+    .choice-card:hover {
+      transform: translateY(-1px);
+      border-color: #94a3b8;
+    }
+
+    .choice-card:has(input:checked) {
+      border-color: var(--teal);
+      background: #f0fdfa;
+      box-shadow: 0 0 0 2px rgb(15 118 110 / 10%);
+    }
+
+    .choice-card input {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 auto;
+      margin: 2px 0 0;
+      accent-color: var(--teal);
+    }
+
+    .choice-title {
+      display: block;
+      color: #1e293b;
+      font-size: 0.92rem;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .choice-description {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 16px;
+    }
+
+    .field {
+      min-width: 0;
+    }
+
+    .field.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      color: #334155;
+      font-size: 0.86rem;
+      font-weight: 800;
+    }
+
+    .required-star {
+      color: #dc2626;
+    }
+
+    .field input {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      outline: none;
+      background: #ffffff;
+      color: var(--ink);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .field input::placeholder {
+      color: #94a3b8;
+    }
+
+    .field input:hover {
+      border-color: #94a3b8;
+    }
+
+    .field input:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgb(15 118 110 / 13%);
+    }
+
+    .field input[aria-invalid="true"] {
+      border-color: #dc2626;
+    }
+
+    .phone-hint {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .form-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .submit-button {
+      display: inline-flex;
+      min-height: 49px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-width: 190px;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 11px;
+      background: linear-gradient(110deg, var(--blue), var(--teal));
+      color: #ffffff;
+      cursor: pointer;
+      font-size: 0.91rem;
+      font-weight: 850;
+      box-shadow: 0 7px 18px rgb(30 58 138 / 17%);
+      transition: transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    }
+
+    .submit-button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 22px rgb(30 58 138 / 22%);
+    }
+
+    .submit-button:disabled {
+      cursor: wait;
+      opacity: 0.72;
+    }
+
+    .form-message {
+      min-height: 1.4em;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+
+    .form-message.error {
+      color: #b91c1c;
+    }
+
+    .confirmation {
+      padding: clamp(32px, 6vw, 58px) 20px;
+      text-align: center;
+    }
+
+    .confirmation[hidden] {
+      display: none;
+    }
+
+    .confirmation-mark {
+      display: grid;
+      width: 64px;
+      height: 64px;
+      place-items: center;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      background: #ecfdf5;
+      color: var(--emerald);
+      font-size: 1.9rem;
+      font-weight: 900;
+    }
+
+    .confirmation h2 {
+      margin: 0;
+      color: var(--blue);
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      letter-spacing: -0.04em;
+    }
+
+    .confirmation-copy {
+      max-width: 590px;
+      margin: 10px auto 20px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .recorded-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 auto 18px;
+      padding: 10px 14px;
+      border: 1px solid #a7f3d0;
+      border-radius: 10px;
+      background: #f0fdf4;
+      color: #166534;
+      font-size: 0.9rem;
+      font-weight: 850;
+    }
+
+    .confirmation-status {
+      max-width: 620px;
+      margin: 0 auto 24px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    .another-button {
+      min-height: 44px;
+      padding: 10px 16px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      color: var(--blue);
+      cursor: pointer;
+      font-weight: 800;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .another-button:hover {
+      border-color: var(--blue);
+      background: #eff6ff;
+    }
+
+    @media (max-width: 760px) {
+      .page-shell {
+        width: min(100% - 28px, 620px);
+        padding: 18px 0 34px;
+      }
+
+      .banner {
+        min-height: 0;
+        padding: 27px 23px;
+        border-radius: 19px;
+      }
+
+      .banner-copy {
+        width: 100%;
+      }
+
+      .banner h1 {
+        max-width: 600px;
+        font-size: clamp(1.85rem, 7vw, 2.8rem);
+      }
+
+      .banner-subtitle {
+        font-size: 1rem;
+      }
+
+      .orbit-art {
+        top: auto;
+        right: -70px;
+        bottom: -95px;
+        width: 240px;
+        transform: none;
+        opacity: 0.48;
+      }
+
+      .info-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+        margin-top: 12px;
+      }
+
+      .info-card {
+        padding: 13px;
+      }
+
+      .info-card:last-child {
+        grid-column: 1 / -1;
+      }
+
+      .form-card {
+        padding: 22px 18px;
+        border-radius: 17px;
+      }
+
+      .field-grid {
+        gap: 15px 12px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .badge-row {
+        gap: 7px;
+        margin-bottom: 16px;
+      }
+
+      .banner-badge {
+        min-height: 28px;
+        padding: 5px 9px;
+        font-size: 0.61rem;
+      }
+
+      .banner h1 {
+        font-size: clamp(1.75rem, 9vw, 2.35rem);
+      }
+
+      .banner-subtitle {
+        margin-top: 10px;
+        font-size: 0.93rem;
+      }
+
+      .organizers {
+        margin-top: 15px;
+        font-size: 0.82rem;
+      }
+
+      .info-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .info-card:last-child {
+        grid-column: auto;
+      }
+
+      .form-heading {
+        margin-bottom: 18px;
+      }
+
+      .attendance-options {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        margin-bottom: 21px;
+      }
+
+      .choice-card {
+        min-height: 76px;
+        padding: 13px;
+      }
+
+      .field-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+      }
+
+      .field.full-width {
+        grid-column: auto;
+      }
+
+      .form-actions {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .submit-button {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="banner">
+      <div class="banner-copy">
+        <div class="badge-row">
+          <span class="banner-badge">Official RSVP Form</span>
+          <span class="banner-badge deadline">Deadline: 3 January 2027</span>
+        </div>
+        <h1>Pre-Vibrant Bio-Venture Connect</h1>
+        <p class="banner-subtitle">Roadmap to the Next 100 Deep-Tech Biotech Innovations in Gujarat</p>
+        <p class="organizers"><strong>Jointly organised by</strong> Gujarat Biotechnology University (GBU) &amp; University of Edinburgh (UoE)</p>
+      </div>
+      <svg class="orbit-art" viewBox="0 0 400 300" fill="none" aria-hidden="true">
+        <circle cx="220" cy="150" r="118" stroke="white" stroke-opacity=".28" stroke-width="1.5"/>
+        <ellipse cx="220" cy="150" rx="165" ry="62" transform="rotate(-28 220 150)" stroke="white" stroke-opacity=".34" stroke-width="1.5"/>
+        <ellipse cx="220" cy="150" rx="165" ry="62" transform="rotate(31 220 150)" stroke="#A7F3D0" stroke-opacity=".7" stroke-width="1.5"/>
+        <circle cx="219" cy="150" r="47" fill="white" fill-opacity=".07" stroke="white" stroke-opacity=".4"/>
+        <circle cx="338" cy="92" r="7" fill="#FCD34D"/>
+        <circle cx="72" cy="190" r="5" fill="#A7F3D0"/>
+        <circle cx="261" cy="28" r="4" fill="white"/>
+        <circle cx="183" cy="259" r="5" fill="#FCD34D"/>
+        <circle cx="220" cy="150" r="9" fill="white" fill-opacity=".85"/>
+        <circle cx="220" cy="150" r="3" fill="#0F766E"/>
+      </svg>
+    </header>
+
+    <section class="info-strip" aria-label="Event information">
+      <article class="info-card">
+        <span class="info-icon" aria-hidden="true">▦</span>
+        <div>
+          <span class="info-label">Dates</span>
+          <span class="info-value">9–10 January 2027</span>
+        </div>
+      </article>
+      <article class="info-card">
+        <span class="info-icon" aria-hidden="true">⌖</span>
+        <div>
+          <span class="info-label">Venue</span>
+          <span class="info-value">GBU Campus, GIFT City Road, Gandhinagar, Gujarat, India</span>
+        </div>
+      </article>
+      <article class="info-card">
+        <span class="info-icon" aria-hidden="true">✉</span>
+        <div>
+          <span class="info-label">Queries / Contact</span>
+          <span class="info-value info-contact">Dr. Paresh Patel, Director, Innovation and Industry Engagement (UoE–GBU Partnership)</span>
+        </div>
+      </article>
+    </section>
+
+    <section id="form-card" class="form-card" aria-labelledby="form-title">
+      <div class="form-heading">
+        <div>
+          <h2 id="form-title">1. Attendance Confirmation</h2>
+          <p class="required-note">Fields marked with <span>*</span> are required.</p>
+        </div>
+      </div>
+
+      <form id="rsvp-form">
+        <fieldset class="attendance-options">
+          <legend>Will you attend? <span class="required-star">*</span></legend>
+          <label class="choice-card">
+            <input type="radio" name="attendance" value="Yes, I accept" required>
+            <span>
+              <span class="choice-title">Yes, I accept</span>
+              <span class="choice-description">I will attend in person</span>
+            </span>
+          </label>
+          <label class="choice-card">
+            <input type="radio" name="attendance" value="No, I regretfully decline" required>
+            <span>
+              <span class="choice-title">No, I regretfully decline</span>
+              <span class="choice-description">Unable to attend this time</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="full-name">Full Name <span class="required-star">*</span></label>
+            <input id="full-name" name="fullName" type="text" autocomplete="name" placeholder="e.g., Dr. Ananya Sharma" required>
+          </div>
+          <div class="field">
+            <label for="title">Title / Designation <span class="required-star">*</span></label>
+            <input id="title" name="title" type="text" autocomplete="organization-title" placeholder="e.g., CEO / Professor / Director" required>
+          </div>
+          <div class="field full-width">
+            <label for="organisation">Organisation / Institution <span class="required-star">*</span></label>
+            <input id="organisation" name="org" type="text" autocomplete="organization" placeholder="e.g., Gujarat Biotechnology University" required>
+          </div>
+          <div class="field">
+            <label for="email">Email Address <span class="required-star">*</span></label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="name@organisation.org" required>
+          </div>
+          <div class="field">
+            <label for="phone">Phone / WhatsApp Number <span class="required-star">*</span></label>
+            <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98XXX XXXXX" aria-describedby="phone-hint" required>
+            <p id="phone-hint" class="phone-hint">Include country code if outside India; enter 8–15 digits.</p>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button id="submit-button" class="submit-button" type="submit">Submit RSVP <span aria-hidden="true">→</span></button>
+          <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section id="confirmation" class="form-card confirmation" aria-labelledby="confirmation-title" hidden>
+      <span class="confirmation-mark" aria-hidden="true">✓</span>
+      <h2 id="confirmation-title" tabindex="-1">Response Recorded</h2>
+      <p class="confirmation-copy">Thank you for responding to the official RSVP for Pre-Vibrant Bio-Venture Connect.</p>
+      <p class="recorded-id">Confirmation ID: <span id="confirmation-id"></span></p>
+      <p id="confirmation-status" class="confirmation-status"></p>
+      <button id="another-response" class="another-button" type="button">Submit another response</button>
+    </section>
+  </main>
+
+  <script>
+    const RSVP_SCRIPT_URL = '';
+    const RSVP_STORAGE_KEY = 'pvbc_rsvp_submissions_v1';
+    const RSVP_SOURCE = 'PVBC Official RSVP Form';
+
+    const form = document.getElementById('rsvp-form');
+    const phoneInput = document.getElementById('phone');
+    const submitButton = document.getElementById('submit-button');
+    const formMessage = document.getElementById('form-message');
+    const formCard = document.getElementById('form-card');
+    const confirmation = document.getElementById('confirmation');
+
+    function validatePhone() {
+      const value = phoneInput.value.trim();
+      const digits = value.replace(/\D/g, '');
+      const allowedCharacters = /^\+?[0-9\s().-]+$/.test(value);
+      const validLength = digits.length >= 8 && digits.length <= 15;
+
+      if (value && (!allowedCharacters || !validLength)) {
+        phoneInput.setCustomValidity('Enter a valid phone number with 8–15 digits.');
+        phoneInput.setAttribute('aria-invalid', 'true');
+      } else {
+        phoneInput.setCustomValidity('');
+        phoneInput.removeAttribute('aria-invalid');
+      }
+    }
+
+    function createRecordId() {
+      const timePart = Date.now().toString(36).toUpperCase();
+      const randomPart = Math.random().toString(36).slice(2, 8).toUpperCase();
+      return 'PVBC-' + timePart + '-' + randomPart;
+    }
+
+    function appendLocalBackup(record) {
+      const stored = localStorage.getItem(RSVP_STORAGE_KEY);
+      const submissions = stored === null ? [] : JSON.parse(stored);
+      if (!Array.isArray(submissions)) {
+        throw new Error('Saved RSVP data is not a list.');
+      }
+      submissions.push(record);
+      localStorage.setItem(RSVP_STORAGE_KEY, JSON.stringify(submissions));
+    }
+
+    function showConfirmation(record, status) {
+      document.getElementById('confirmation-id').textContent = record.id;
+      document.getElementById('confirmation-status').textContent = status;
+      formCard.hidden = true;
+      confirmation.hidden = false;
+      document.getElementById('confirmation-title').focus();
+    }
+
+    phoneInput.addEventListener('input', validatePhone);
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      validatePhone();
+      if (!form.reportValidity()) {
+        return;
+      }
+
+      const formData = new FormData(form);
+      const payload = {
+        attendance: formData.get('attendance'),
+        fullName: String(formData.get('fullName')).trim(),
+        title: String(formData.get('title')).trim(),
+        org: String(formData.get('org')).trim(),
+        email: String(formData.get('email')).trim(),
+        phone: String(formData.get('phone')).trim(),
+        source: RSVP_SOURCE
+      };
+      const record = {
+        id: createRecordId(),
+        submittedAt: new Date().toISOString(),
+        ...payload
+      };
+
+      submitButton.disabled = true;
+      submitButton.textContent = 'Submitting...';
+      formMessage.className = 'form-message';
+      formMessage.textContent = '';
+
+      try {
+        appendLocalBackup(record);
+      } catch (error) {
+        formMessage.classList.add('error');
+        formMessage.textContent = 'Your response could not be saved on this device. Please check browser storage and try again.';
+        submitButton.disabled = false;
+        submitButton.innerHTML = 'Submit RSVP <span aria-hidden="true">→</span>';
+        return;
+      }
+
+      let deliveryStatus = 'Your response has been saved in this browser as a backup.';
+      if (RSVP_SCRIPT_URL) {
+        try {
+          await fetch(RSVP_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify(payload)
+          });
+          deliveryStatus = 'Your response has been saved in this browser and sent to the RSVP endpoint.';
+        } catch (error) {
+          deliveryStatus = 'Your response is backed up in this browser, but could not be sent to the online register. Please contact the organisers.';
+        }
+      }
+
+      showConfirmation(record, deliveryStatus);
+    });
+
+    document.getElementById('another-response').addEventListener('click', function () {
+      form.reset();
+      phoneInput.setCustomValidity('');
+      phoneInput.removeAttribute('aria-invalid');
+      submitButton.disabled = false;
+      submitButton.innerHTML = 'Submit RSVP <span aria-hidden="true">→</span>';
+      formMessage.textContent = '';
+      formMessage.className = 'form-message';
+      confirmation.hidden = true;
+      formCard.hidden = false;
+      document.getElementById('full-name').focus();
+    });
+  </script>
+</body>
+</html>
