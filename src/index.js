@@ -18,7 +18,7 @@ export default {
     if (path === '/rsvp' || path === '/rsvp.html') {
       return env.ASSETS.fetch(new Request(new URL('/rsvp', url), request));
     }
-    if (path === '/logos/gbu.png' || path === '/logos/uoe.png') {
+    if (path === '/logos/gbu.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg') {
       return env.ASSETS.fetch(request);
     }
     if (path === '/api/rsvp') {
