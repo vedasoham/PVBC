@@ -747,10 +747,6 @@
   </main>
 
   <script>
-    const RSVP_SCRIPT_URL = '';
-    const RSVP_STORAGE_KEY = 'pvbc_rsvp_submissions_v1';
-    const RSVP_SOURCE = 'PVBC Official RSVP Form';
-
     const form = document.getElementById('rsvp-form');
     const phoneInput = document.getElementById('phone');
     const submitButton = document.getElementById('submit-button');
@@ -773,25 +769,9 @@
       }
     }
 
-    function createRecordId() {
-      const timePart = Date.now().toString(36).toUpperCase();
-      const randomPart = Math.random().toString(36).slice(2, 8).toUpperCase();
-      return 'PVBC-' + timePart + '-' + randomPart;
-    }
-
-    function appendLocalBackup(record) {
-      const stored = localStorage.getItem(RSVP_STORAGE_KEY);
-      const submissions = stored === null ? [] : JSON.parse(stored);
-      if (!Array.isArray(submissions)) {
-        throw new Error('Saved RSVP data is not a list.');
-      }
-      submissions.push(record);
-      localStorage.setItem(RSVP_STORAGE_KEY, JSON.stringify(submissions));
-    }
-
-    function showConfirmation(record, status) {
-      document.getElementById('confirmation-id').textContent = record.id;
-      document.getElementById('confirmation-status').textContent = status;
+    function showConfirmation(id) {
+      document.getElementById('confirmation-id').textContent = id;
+      document.getElementById('confirmation-status').textContent = 'Your response has been sent to the organisers.';
       formCard.hidden = true;
       confirmation.hidden = false;
       document.getElementById('confirmation-title').focus();
@@ -813,13 +793,7 @@
         title: String(formData.get('title')).trim(),
         org: String(formData.get('org')).trim(),
         email: String(formData.get('email')).trim(),
-        phone: String(formData.get('phone')).trim(),
-        source: RSVP_SOURCE
-      };
-      const record = {
-        id: createRecordId(),
-        submittedAt: new Date().toISOString(),
-        ...payload
+        phone: String(formData.get('phone')).trim()
       };
 
       submitButton.disabled = true;
@@ -828,31 +802,22 @@
       formMessage.textContent = '';
 
       try {
-        appendLocalBackup(record);
+        const response = await fetch('/api/rsvp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error);
+        }
+        showConfirmation(result.id);
       } catch (error) {
         formMessage.classList.add('error');
-        formMessage.textContent = 'Your response could not be saved on this device. Please check browser storage and try again.';
+        formMessage.textContent = 'Your response could not be submitted. Please try again or contact the organisers.';
         submitButton.disabled = false;
         submitButton.innerHTML = 'Submit RSVP <span aria-hidden="true">→</span>';
-        return;
       }
-
-      let deliveryStatus = 'Your response has been saved in this browser as a backup.';
-      if (RSVP_SCRIPT_URL) {
-        try {
-          await fetch(RSVP_SCRIPT_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify(payload)
-          });
-          deliveryStatus = 'Your response has been saved in this browser and sent to the RSVP endpoint.';
-        } catch (error) {
-          deliveryStatus = 'Your response is backed up in this browser, but could not be sent to the online register. Please contact the organisers.';
-        }
-      }
-
-      showConfirmation(record, deliveryStatus);
     });
 
     document.getElementById('another-response').addEventListener('click', function () {
