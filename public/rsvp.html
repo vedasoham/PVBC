@@ -99,13 +99,15 @@
 
     .logos img {
       display: block;
-      max-width: 44%;
-      height: 136px;
+      max-width: 56%;
+      height: 160px;
+      margin-left: clamp(0px, 5vw, 90px);
       object-fit: contain;
     }
 
     .logos img + img {
-      height: 92px;
+      height: 108px;
+      margin-left: 0;
     }
 
     .banner h1 {
@@ -529,11 +531,13 @@
 
     @media (max-width: 760px) {
       .logos img {
-        height: 80px;
+        height: 92px;
+        margin-left: 6px;
       }
 
       .logos img + img {
-        height: 52px;
+        height: 60px;
+        margin-left: 0;
       }
 
       .logos {
