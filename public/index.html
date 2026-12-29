@@ -983,8 +983,8 @@
       <header class="dashboard-title-row">
         <div class="section-heading" style="margin: 0">
           <div>
-            <h1 id="dashboard-title">Registration Dashboard</h1>
-            <p>All RSVP responses from the master sheet.</p>
+            <h1 id="dashboard-title">RSVP Responses</h1>
+            <p>All RSVP responses from the master sheet. <a href="/rsvp" target="_blank" rel="noopener">Open the RSVP form</a></p>
           </div>
         </div>
         <div class="filters">
@@ -1047,6 +1047,46 @@
         </form>
       </div>
     </section>
+
+    <section id="registrations-view" class="view dashboard-view" aria-labelledby="registrations-title" hidden>
+      <header class="dashboard-title-row">
+        <div class="section-heading" style="margin: 0">
+          <div>
+            <h1 id="registrations-title">Participant Registrations</h1>
+            <p>All registrations from the sheet. <a href="/register" target="_blank" rel="noopener">Open the registration form</a></p>
+          </div>
+        </div>
+        <div class="filters">
+          <button id="reg-refresh" class="filter-button" type="button">Refresh</button>
+          <a id="reg-csv" class="primary-button" href="/api/export-registrations" download>Download CSV</a>
+        </div>
+      </header>
+
+      <div class="panel dashboard-panel">
+        <div class="table-toolbar">
+          <h2>Registrations: <span id="reg-count">–</span></h2>
+          <div class="filters">
+            <label>Category<select id="reg-category"><option value="">All</option><option>Academic</option><option>Startup</option><option>Incubation Centre</option><option>Investor</option><option>Government Stakeholder / Other</option></select></label>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Participant</th>
+                <th scope="col">Phone</th>
+                <th scope="col">City</th>
+                <th scope="col">Organisation</th>
+                <th scope="col">Category</th>
+                <th scope="col">Details</th>
+                <th scope="col">Submitted</th>
+              </tr>
+            </thead>
+            <tbody id="reg-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <button id="nav-toggle" class="nav-toggle" type="button" aria-label="Open navigation" aria-controls="side-nav" aria-expanded="false">
@@ -1058,11 +1098,11 @@
       <button class="nav-button" type="button" data-view="home" aria-current="page">
         <span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Home</span>
       </button>
-      <a class="nav-button" href="/rsvp">
-        <span class="nav-icon" aria-hidden="true">✉</span><span class="nav-label">RSVP</span>
-      </a>
       <button class="nav-button" type="button" data-view="dashboard">
-        <span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Dashboard</span>
+        <span class="nav-icon" aria-hidden="true">✉</span><span class="nav-label">RSVP</span>
+      </button>
+      <button class="nav-button" type="button" data-view="registrations">
+        <span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Register</span>
       </button>
       <a class="nav-button logout-nav" href="/logout">
         <span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">Logout</span>
@@ -1081,7 +1121,8 @@
 
     const views = {
       home: document.getElementById('home-view'),
-      dashboard: document.getElementById('dashboard-view')
+      dashboard: document.getElementById('dashboard-view'),
+      registrations: document.getElementById('registrations-view')
     };
     const navButtons = document.querySelectorAll('.nav-button[data-view]');
     const sideNav = document.getElementById('side-nav');
@@ -1101,6 +1142,9 @@
       });
       if (name === 'dashboard') {
         loadResponses();
+      }
+      if (name === 'registrations') {
+        loadRegistrations();
       }
     }
 
@@ -1252,6 +1296,93 @@
         button.disabled = false;
       }
     }
+
+    let registrations = [];
+    const DETAIL_FIELDS = [['role', 'Role'], ['designation', 'Designation'], ['department', 'Department'],
+      ['stage', 'Stage'],
+      ['investorType', 'Investor type'], ['government', 'Government'], ['website', 'Website'],
+      ['overview', 'Overview'], ['expectations', 'Expectations']];
+
+    function registrationMessage(message) {
+      const row = document.createElement('tr');
+      const cell = appendCell(row, message);
+      cell.className = 'empty-table';
+      cell.colSpan = 7;
+      document.getElementById('reg-rows').replaceChildren(row);
+    }
+
+    function renderRegistrations() {
+      const category = document.getElementById('reg-category').value;
+      const visible = registrations.filter(function (record) {
+        return !category || record.category === category;
+      });
+      document.getElementById('reg-count').textContent = String(visible.length);
+      if (visible.length === 0) {
+        registrationMessage('No registrations yet.');
+        return;
+      }
+      const tbody = document.getElementById('reg-rows');
+      tbody.replaceChildren();
+      visible.slice().reverse().forEach(function (record) {
+        const row = document.createElement('tr');
+        const person = document.createElement('div');
+        const name = document.createElement('span');
+        name.className = 'person-name';
+        name.textContent = record.fullName;
+        const email = document.createElement('span');
+        email.className = 'person-email';
+        email.textContent = record.email;
+        person.append(name, email);
+        appendCell(row, person);
+        appendCell(row, record.phone);
+        appendCell(row, record.location);
+        appendCell(row, record.org);
+        appendCell(row, record.category);
+
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'View';
+        details.appendChild(summary);
+        DETAIL_FIELDS.forEach(function (field) {
+          if (record[field[0]]) {
+            const line = document.createElement('p');
+            line.textContent = field[1] + ': ' + record[field[0]];
+            details.appendChild(line);
+          }
+        });
+        appendCell(row, details);
+        appendCell(row, new Date(record.timestamp).toLocaleString('en-IN'));
+        tbody.appendChild(row);
+      });
+    }
+
+    async function loadRegistrations() {
+      registrationMessage('Loading…');
+      try {
+        const response = await fetch('/api/registrations');
+        if (response.status === 401) {
+          window.location.assign('/login');
+          return;
+        }
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error);
+        }
+        registrations = data.rows;
+        document.getElementById('admin-nav-status').textContent = 'Signed in as ' + data.user;
+        renderRegistrations();
+      } catch (error) {
+        console.error(error);
+        registrationMessage('Could not load registrations. Press Refresh to try again.');
+      }
+    }
+
+    document.getElementById('reg-refresh').addEventListener('click', loadRegistrations);
+    document.getElementById('reg-category').addEventListener('change', function () {
+      const category = this.value;
+      document.getElementById('reg-csv').href = '/api/export-registrations' + (category ? '?category=' + encodeURIComponent(category) : '');
+      renderRegistrations();
+    });
 
     async function loadResponses() {
       showTableMessage('Loading…');

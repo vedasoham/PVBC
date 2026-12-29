@@ -9,6 +9,13 @@ const HEADERS = ['ID', 'Timestamp', 'Attendance', 'Full Name', 'Title / Designat
   'Organisation / Institution', 'Email', 'Phone', 'Source',
   'Travel', 'Accommodation'];
 const LOG_NAME = 'Mail_Log';
+// Participant registrations are kept on their own tab: [field, column heading].
+const REGISTRATIONS = [['id', 'ID'], ['timestamp', 'Timestamp'], ['fullName', 'Full Name'], ['email', 'Email'],
+  ['phone', 'Phone'], ['location', 'City, State, Country'], ['org', 'Organisation'], ['category', 'Category'],
+  ['role', 'Role'], ['designation', 'Designation / Programme'], ['department', 'Department / Discipline'],
+  ['overview', 'Overview'], ['stage', 'Startup Stage'], ['website', 'Website'],
+  ['investorType', 'Investor Type'],
+  ['government', 'Government Representative'], ['expectations', 'Expectations'], ['consent', 'Consent']];
 const BATCH_SIZE = 40;
 
 // Automatic reply to everyone who submits the form. Edit the wording here, then deploy a new version.
@@ -68,6 +75,12 @@ function doPost(e) {
   }
 
   // Email runs outside the lock below, so RSVP submissions are not held up while sending.
+  if (payload.action === 'registrations') {
+    return reply({ status: 'ok', rows: listRegistrations() });
+  }
+  if (payload.action === 'register') {
+    return reply(saveRegistration(payload.record));
+  }
   if (payload.action === 'confirm') {
     return reply(resendConfirmation(payload.id));
   }
@@ -301,6 +314,35 @@ function sendEmails(payload) {
     return { status: 'ok', sent: sent, failed: failed, remaining: pending.length - sent - failed.length };
   } finally {
     cache.remove('mailing');
+  }
+}
+
+function listRegistrations() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Registrations');
+  return (sheet ? sheet.getDataRange().getValues().slice(1) : []).map(function (values) {
+    const row = {};
+    REGISTRATIONS.forEach(function (column, index) { row[column[0]] = values[index]; });
+    return row;
+  });
+}
+
+function saveRegistration(record) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = spreadsheet.getSheetByName('Registrations') || spreadsheet.insertSheet('Registrations');
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(REGISTRATIONS.map(function (column) { return column[1]; }));
+      sheet.setFrozenRows(1);
+    }
+    // The leading apostrophe stores input as plain text, never as a formula.
+    sheet.appendRow(REGISTRATIONS.map(function (column) {
+      return column[0] === 'timestamp' ? new Date() : "'" + (record[column[0]] || '');
+    }));
+    return { status: 'ok' };
+  } finally {
+    lock.releaseLock();
   }
 }
 

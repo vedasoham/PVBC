@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0F294A">
-  <meta name="description" content="Delegate and participant registration for Pre-Vibrant BioVenture Connect, 9–10 January 2027 at GBU Gandhinagar.">
-  <title>Registration | Pre-Vibrant BioVenture Connect</title>
+  <meta name="description" content="Participant registration for Pre-Vibrant BioVenture Connect, 9–10 January 2027 at GBU Gandhinagar.">
+  <title>Participant Registration | Pre-Vibrant BioVenture Connect</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:ital,wght@0,600;0,700;1,400&display=swap">
@@ -654,6 +654,83 @@
         animation-duration: 0.01ms !important;
       }
     }
+
+    #confirmation-title:focus {
+      outline: none;
+    }
+
+    /* Registration page: teal banner shade. */
+    .banner {
+      background:
+        radial-gradient(ellipse 55% 75% at 0% 100%, rgb(13 148 136 / 24%), transparent 70%),
+        radial-gradient(ellipse 50% 70% at 100% 100%, rgb(5 150 105 / 16%), transparent 70%),
+        linear-gradient(180deg, #FFFFFF 28%, #E6F5F2 100%);
+    }
+
+    h3 {
+      margin: 30px 0 16px;
+      color: var(--navy);
+      font-family: "Source Serif 4", Georgia, serif;
+      font-size: 1.15rem;
+    }
+
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--field);
+      border-radius: 3px;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      resize: vertical;
+    }
+
+    .attendance-options.cards {
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      margin: 22px 0 0;
+    }
+
+    .field-grid .attendance-options.cards {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+
+    .category-section {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .category-section[hidden],
+    #category-details[hidden] {
+      display: none;
+    }
+
+    .category-section > legend {
+      margin-bottom: 14px;
+      padding: 0;
+      color: var(--secondary);
+      font-weight: 600;
+    }
+
+    .expectations {
+      margin-top: 26px;
+    }
+
+    .consent {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 20px;
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .consent input {
+      flex: 0 0 auto;
+      margin-top: 4px;
+      accent-color: var(--navy);
+    }
   </style>
 </head>
 <body>
@@ -666,7 +743,6 @@
       <h1><small>Pre-Vibrant</small> BioVenture Connect</h1>
       <p class="banner-subtitle">Roadmap to the Next 100 Deep-Tech Biotech Innovations in Gujarat</p>
       <p class="organizers">Jointly organised by Gujarat Biotechnology University (GBU) &amp; University of Edinburgh (UoE)</p>
-      <p class="deadline">Delegate &amp; Participant Registration</p>
     </div>
   </header>
 
@@ -685,9 +761,183 @@
       <p class="contact"><strong>Queries / Contact:</strong> Dr. Paresh Patel, Director, Innovation and Industry Engagement (UoE–GBU Partnership), <a href="mailto:Paresh.Patel@ed.ac.uk">Paresh.Patel@ed.ac.uk</a></p>
     </section>
 
-    <section class="form-card confirmation" aria-labelledby="soon-title">
-      <h2 id="soon-title">Registration opens soon</h2>
-      <p class="confirmation-copy">The registration form for delegates and participants will be available on this page shortly. Please visit again.</p>
+    <section id="form-card" class="form-card" aria-labelledby="form-title">
+      <div class="form-heading">
+        <div>
+          <h2 id="form-title">Registration Form</h2>
+          <p class="required-note">Fields marked with <span>*</span> are required.</p>
+        </div>
+      </div>
+
+      <form id="register-form">
+        <h3>1. General Information</h3>
+        <div class="field-grid">
+            <div class="field full-width">
+              <label for="full-name">Full Name <span class="required-star">*</span></label>
+              <input id="full-name" name="fullName" type="text" maxlength="200" autocomplete="name" placeholder="e.g., Dr. Ananya Sharma" required>
+              <p class="phone-hint">Please enter your name exactly as you would like it to appear on your ID badge and certificate.</p>
+            </div>
+            <div class="field">
+              <label for="email">Email Address <span class="required-star">*</span></label>
+              <input id="email" name="email" type="email" maxlength="200" autocomplete="email" placeholder="name@organisation.org" required>
+              <p class="phone-hint">All official correspondence, programme updates, and your digital pass will be sent to this address.</p>
+            </div>
+            <div class="field">
+              <label for="phone">Phone / WhatsApp Number <span class="required-star">*</span></label>
+              <input id="phone" name="phone" type="tel" maxlength="200" autocomplete="tel" placeholder="+91 98XXX XXXXX" required>
+              <p class="phone-hint">Please provide a number active on WhatsApp. Include your country code if registering from outside India.</p>
+            </div>
+            <div class="field full-width">
+              <label for="location">City, State, and Country <span class="required-star">*</span></label>
+              <input id="location" name="location" type="text" maxlength="200" placeholder="e.g., Gandhinagar, Gujarat, India" required>
+              <p class="phone-hint">Where are you travelling from?</p>
+            </div>
+            <div class="field full-width">
+              <label for="organisation">Organisation / Institution / Company Name <span class="required-star">*</span></label>
+              <input id="organisation" name="org" type="text" maxlength="200" autocomplete="organization" placeholder="e.g., Gujarat Biotechnology University" required>
+            </div>
+        </div>
+            <fieldset class="attendance-options cards full-width">
+              <legend>Participant Category <span class="required-star">*</span></legend>
+              <label class="choice-card"><input type="radio" name="category" value="Academic" required><span class="choice-title">Academic</span></label>
+              <label class="choice-card"><input type="radio" name="category" value="Startup" required><span class="choice-title">Startup</span></label>
+              <label class="choice-card"><input type="radio" name="category" value="Incubation Centre" required><span class="choice-title">Incubation Centre</span></label>
+              <label class="choice-card"><input type="radio" name="category" value="Investor" required><span class="choice-title">Investor</span></label>
+              <label class="choice-card"><input type="radio" name="category" value="Government Stakeholder / Other" required><span class="choice-title">Government Stakeholder / Other</span></label>
+            </fieldset>
+
+        <div id="category-details" hidden>
+          <h3>2. Category-Specific Details</h3>
+          <fieldset class="category-section" data-category="Academic" hidden disabled>
+            <legend>Academic</legend>
+            <div class="field-grid">
+            <fieldset class="attendance-options cards full-width">
+              <legend>Academic Role <span class="required-star">*</span></legend>
+              <label class="choice-card"><input type="radio" name="role" value="Student / Research Scholar" required><span class="choice-title">Student / Research Scholar</span></label>
+              <label class="choice-card"><input type="radio" name="role" value="Faculty / Professor" required><span class="choice-title">Faculty / Professor</span></label>
+            </fieldset>
+            <div class="field full-width">
+              <label for="a-designation">Designation / Current Programme <span class="required-star">*</span></label>
+              <input id="a-designation" name="designation" type="text" maxlength="200" placeholder="e.g., Assistant Professor / PhD Scholar / M.Sc. Student" required>
+            </div>
+            <div class="field full-width">
+              <label for="a-department">Department / Discipline <span class="required-star">*</span></label>
+              <input id="a-department" name="department" type="text" maxlength="200" placeholder="e.g., Industrial Biotechnology" required>
+            </div>
+            <div class="field full-width">
+              <label for="a-overview">Brief Overview of Your Research or Relevant Work <span class="required-star">*</span></label>
+              <textarea id="a-overview" name="overview" rows="5" maxlength="1500" data-words="150" placeholder="Share a brief summary of your key research areas, projects, or innovations..." required></textarea>
+              <p class="phone-hint"><span class="word-count">0</span> / 150 words</p>
+            </div>
+            </div>
+          </fieldset>
+          <fieldset class="category-section" data-category="Startup" hidden disabled>
+            <legend>Startup</legend>
+            <div class="field-grid">
+            <fieldset class="attendance-options cards full-width">
+              <legend>Your Role in the Startup <span class="required-star">*</span></legend>
+              <label class="choice-card"><input type="radio" name="role" value="Founder / Co-Founder" required><span class="choice-title">Founder / Co-Founder</span></label>
+              <label class="choice-card"><input type="radio" name="role" value="Leadership / Core Team" required><span class="choice-title">Leadership / Core Team</span></label>
+              <label class="choice-card"><input type="radio" name="role" value="Employee" required><span class="choice-title">Employee</span></label>
+            </fieldset>
+            <div class="field full-width">
+              <label for="s-stage">Startup Stage <span class="required-star">*</span></label>
+              <select id="s-stage" name="stage" required>
+                <option value="">Select an option</option>
+                <option>Ideation / Pre-Seed</option>
+                <option>Prototype / MVP</option>
+                <option>Seed / Early Revenue</option>
+                <option>Growth / Scaling</option>
+              </select>
+            </div>
+            <div class="field full-width">
+              <label for="s-overview">Brief Overview of Your Startup <span class="required-star">*</span></label>
+              <textarea id="s-overview" name="overview" rows="5" maxlength="1500" data-words="150" required></textarea>
+              <p class="phone-hint">Briefly describe the problem you are solving and your core biotech innovation. <span class="word-count">0</span> / 150 words</p>
+            </div>
+            <div class="field full-width">
+              <label for="s-website">Company Website / Pitch Deck Link (optional)</label>
+              <input id="s-website" name="website" type="url" maxlength="200" placeholder="https://yourstartup.com">
+            </div>
+            </div>
+          </fieldset>
+          <fieldset class="category-section" data-category="Incubation Centre" hidden disabled>
+            <legend>Incubation Centre</legend>
+            <div class="field-grid">
+            <div class="field full-width">
+              <label for="i-designation">Designation <span class="required-star">*</span></label>
+              <input id="i-designation" name="designation" type="text" maxlength="200" placeholder="e.g., CEO / Incubation Manager / Programme Lead" required>
+            </div>
+            <div class="field full-width">
+              <label for="i-website">Website Link <span class="required-star">*</span></label>
+              <input id="i-website" name="website" type="url" maxlength="200" placeholder="https://yourincubator.org" required>
+            </div>
+            </div>
+          </fieldset>
+          <fieldset class="category-section" data-category="Investor" hidden disabled>
+            <legend>Investor</legend>
+            <div class="field-grid">
+            <div class="field full-width">
+              <label for="v-type">Investor Type <span class="required-star">*</span></label>
+              <select id="v-type" name="investorType" required>
+                <option value="">Select an option</option>
+                <option>Venture Capital (VC)</option>
+                <option>Angel Investor</option>
+                <option>Corporate VC</option>
+                <option>Family Office</option>
+                <option>Grant / Impact Fund</option>
+              </select>
+            </div>
+            <div class="field full-width">
+              <label for="v-website">Website / Fund Profile Link <span class="required-star">*</span></label>
+              <input id="v-website" name="website" type="url" maxlength="200" placeholder="https://yourfund.com" required>
+            </div>
+            </div>
+          </fieldset>
+          <fieldset class="category-section" data-category="Government Stakeholder / Other" hidden disabled>
+            <legend>Government Stakeholder / Other</legend>
+            <div class="field-grid">
+            <fieldset class="attendance-options cards full-width">
+              <legend>Are you representing a Government Department or Public Agency? <span class="required-star">*</span></legend>
+              <label class="choice-card"><input type="radio" name="government" value="Yes — Government Stakeholder" required><span class="choice-title">Yes — Government Stakeholder</span></label>
+              <label class="choice-card"><input type="radio" name="government" value="No — Industry / Corporate / Other" required><span class="choice-title">No — Industry / Corporate / Other</span></label>
+            </fieldset>
+            <div class="field full-width">
+              <label for="g-designation">Designation <span class="required-star">*</span></label>
+              <input id="g-designation" name="designation" type="text" maxlength="200" placeholder="e.g., Joint Director / Policy Advisor / Consultant" required>
+            </div>
+            <div class="field full-width">
+              <label for="g-website">Organisation Website (optional)</label>
+              <input id="g-website" name="website" type="url" maxlength="200" placeholder="https://organisation.gov.in">
+            </div>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="field-grid expectations">
+            <div class="field full-width">
+              <label for="expectations">What are your key expectations from Pre-Vibrant BioVenture Connect? <span class="required-star">*</span></label>
+              <textarea id="expectations" name="expectations" rows="5" maxlength="1500" data-words="150" placeholder="e.g., Exploring biotech collaborations, investor networking, translational research insights..." required></textarea>
+              <p class="phone-hint"><span class="word-count">0</span> / 150 words</p>
+            </div>
+        </div>
+        <label class="consent">
+          <input type="checkbox" name="consent" value="Yes" required>
+          <span>I confirm that the information provided above is accurate and consent to the Organising Committee using these details for event registration, communication, and official programme records. <span class="required-star">*</span></span>
+        </label>
+
+        <div class="form-actions">
+          <button id="submit-button" class="submit-button" type="submit">Submit Registration</button>
+          <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section id="confirmation" class="form-card confirmation" aria-labelledby="confirmation-title" hidden>
+      <span class="confirmation-mark" aria-hidden="true">✓</span>
+      <h2 id="confirmation-title" tabindex="-1">Registration Received</h2>
+      <p class="confirmation-copy">Thank you for registering for Pre-Vibrant BioVenture Connect.</p>
+      <p class="recorded-id">Registration ID: <span id="confirmation-id"></span></p>
     </section>
   </main>
 
@@ -705,5 +955,94 @@
     </div>
   </footer>
 
+  <script>
+    const form = document.getElementById('register-form');
+    const phoneInput = document.getElementById('phone');
+    const submitButton = document.getElementById('submit-button');
+    const formMessage = document.getElementById('form-message');
+
+    // Only the chosen category's questions are shown, checked and sent.
+    function showCategory() {
+      const chosen = new FormData(form).get('category');
+      document.getElementById('category-details').hidden = !chosen;
+      form.querySelectorAll('.category-section').forEach(function (section) {
+        const active = section.dataset.category === chosen;
+        section.hidden = !active;
+        section.disabled = !active;
+      });
+    }
+
+    function validatePhone() {
+      const value = phoneInput.value.trim();
+      const digits = value.replace(/\D/g, '').length;
+      const valid = !value || (/^\+?[0-9\s().-]+$/.test(value) && digits >= 8 && digits <= 15);
+      phoneInput.setCustomValidity(valid ? '' : 'Enter a valid phone number with 8–15 digits.');
+    }
+
+    function countWords(area) {
+      const words = area.value.trim().split(/\s+/).filter(Boolean).length;
+      area.parentElement.querySelector('.word-count').textContent = words;
+      area.setCustomValidity(words > Number(area.dataset.words) ? 'Please keep this to ' + area.dataset.words + ' words.' : '');
+    }
+
+    form.addEventListener('change', function (event) {
+      if (event.target.name === 'category') {
+        showCategory();
+      }
+      // Accept "yoursite.com" by adding the missing https://.
+      if (event.target.type === 'url') {
+        const value = event.target.value.trim();
+        if (value && !/^https?:\/\//i.test(value)) {
+          event.target.value = 'https://' + value;
+        }
+      }
+    });
+    form.addEventListener('input', function (event) {
+      if (event.target === phoneInput) {
+        validatePhone();
+      }
+      if (event.target.dataset.words) {
+        countWords(event.target);
+      }
+    });
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      validatePhone();
+      if (!form.reportValidity()) {
+        return;
+      }
+      const payload = {};
+      new FormData(form).forEach(function (value, key) {
+        payload[key] = String(value).trim();
+      });
+      submitButton.disabled = true;
+      submitButton.textContent = 'Submitting...';
+      formMessage.className = 'form-message';
+      formMessage.textContent = '';
+      try {
+        const response = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error);
+        }
+        document.getElementById('confirmation-id').textContent = result.id;
+        document.getElementById('form-card').hidden = true;
+        document.getElementById('confirmation').hidden = false;
+        document.getElementById('confirmation-title').focus();
+      } catch (error) {
+        formMessage.classList.add('error');
+        formMessage.textContent = 'Your registration could not be submitted. ' + (error.message || 'Please try again.');
+        submitButton.disabled = false;
+        submitButton.textContent = 'Submit Registration';
+      }
+    });
+
+    showCategory();
+  </script>
 </body>
 </html>

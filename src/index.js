@@ -25,6 +25,9 @@ export default {
     if (path === '/logos/gbu-weblogo.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg') {
       return env.ASSETS.fetch(request);
     }
+    if (path === '/api/register') {
+      return post ? submitRegistration(request, env) : json({ error: 'Method not allowed.' }, 405);
+    }
     if (path === '/api/rsvp') {
       return post ? submitRsvp(request, env) : json({ error: 'Method not allowed.' }, 405);
     }
@@ -44,6 +47,18 @@ export default {
     }
     if (path === '/api/email') {
       return post ? sendEmails(request, env, user) : json({ error: 'Method not allowed.' }, 405);
+    }
+    if (path === '/api/registrations' || path === '/api/export-registrations') {
+      let rows;
+      try {
+        rows = (await callSheet(env, { action: 'registrations' })).rows;
+      } catch (error) {
+        console.error(error);
+        return json({ error: 'Could not read the registrations.' }, 502);
+      }
+      if (path === '/api/registrations') return json({ user, rows });
+      const category = url.searchParams.get('category');
+      return csv(rows.filter((row) => !category || row.category === category), REGISTRATION_COLUMNS, 'pvbc-registrations.csv');
     }
     if (path === '/api/responses' || path === '/api/export') {
       let rows;
@@ -92,6 +107,60 @@ async function submitRsvp(request, env) {
   } catch (error) {
     console.error(error);
     return json({ error: 'Your response could not be saved. Please try again or contact the organisers.' }, 502);
+  }
+  return json({ id: record.id });
+}
+
+// The questions each participant category answers: [name, required, allowed values or 'url' or 'words'].
+const CATEGORIES = {
+  'Academic': [['role', true, ['Student / Research Scholar', 'Faculty / Professor']],
+    ['designation', true], ['department', true], ['overview', true, 'words']],
+  'Startup': [['role', true, ['Founder / Co-Founder', 'Leadership / Core Team', 'Employee']],
+    ['stage', true, ['Ideation / Pre-Seed', 'Prototype / MVP', 'Seed / Early Revenue', 'Growth / Scaling']],
+    ['overview', true, 'words'], ['website', false, 'url']],
+  'Incubation Centre': [['designation', true], ['website', true, 'url']],
+  'Investor': [['investorType', true, ['Venture Capital (VC)', 'Angel Investor', 'Corporate VC', 'Family Office', 'Grant / Impact Fund']], ['website', true, 'url']],
+  'Government Stakeholder / Other': [['government', true, ['Yes — Government Stakeholder', 'No — Industry / Corporate / Other']],
+    ['designation', true], ['website', false, 'url']]
+};
+
+async function submitRegistration(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Invalid request.' }, 400);
+  }
+  const category = typeof body?.category === 'string' && Object.hasOwn(CATEGORIES, body.category) ? body.category : '';
+  if (!category || body.consent !== 'Yes') {
+    return json({ error: 'Choose a participant category and accept the declaration.' }, 400);
+  }
+  const record = { category, consent: 'Yes' };
+  const questions = [['fullName', true], ['email', true], ['phone', true], ['location', true], ['org', true],
+    ...CATEGORIES[category], ['expectations', true, 'words']];
+  for (const [name, required, rule] of questions) {
+    const value = typeof body[name] === 'string' ? body[name].trim() : '';
+    let ok = value.length <= (rule === 'words' ? 1500 : 200);
+    if (!value) {
+      ok = !required;
+    } else if (rule === 'words') {
+      ok = ok && value.split(/\s+/).length <= 150;
+    } else if (rule === 'url') {
+      ok = ok && /^https?:\/\/[^\s]+\.[^\s]+$/i.test(value);
+    } else if (rule) {
+      ok = rule.includes(value);
+    }
+    if (!ok) {
+      return json({ error: 'Please check your answer for: ' + name + '.' }, 400);
+    }
+    record[name] = value;
+  }
+  record.id = 'PVBC-R-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+  try {
+    await callSheet(env, { action: 'register', record });
+  } catch (error) {
+    console.error(error);
+    return json({ error: 'Your registration could not be saved. Please try again or contact the organisers.' }, 502);
   }
   return json({ id: record.id });
 }
@@ -153,19 +222,28 @@ async function callSheet(env, data) {
   return result;
 }
 
-function csv(rows) {
+const REGISTRATION_COLUMNS = [
+  ['id', 'ID'], ['timestamp', 'Timestamp'], ['fullName', 'Full Name'], ['email', 'Email'], ['phone', 'Phone'],
+  ['location', 'City, State, Country'], ['org', 'Organisation'], ['category', 'Category'], ['role', 'Role'],
+  ['designation', 'Designation / Programme'], ['department', 'Department / Discipline'], ['overview', 'Overview'],
+  ['stage', 'Startup Stage'], ['website', 'Website'],
+  ['investorType', 'Investor Type'],
+  ['government', 'Government Representative'], ['expectations', 'Expectations'], ['consent', 'Consent']
+];
+
+function csv(rows, columns = COLUMNS, filename = 'pvbc-rsvp-responses.csv') {
   const cell = (value) => {
     let text = String(value ?? '');
     // Stop spreadsheet apps from running a submitted value as a formula.
     if (/^[=@\t\r]/.test(text) || /^[+-](?![\d\s().-]*$)/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   };
-  const lines = [COLUMNS.map(([, label]) => cell(label)).join(',')];
-  for (const row of rows) lines.push(COLUMNS.map(([key]) => cell(row[key])).join(','));
+  const lines = [columns.map(([, label]) => cell(label)).join(',')];
+  for (const row of rows) lines.push(columns.map(([key]) => cell(row[key])).join(','));
   return new Response('\uFEFF' + lines.join('\r\n'), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="pvbc-rsvp-responses.csv"',
+      'Content-Disposition': `attachment; filename="${filename}"`,
       'Cache-Control': 'no-store'
     }
   });
