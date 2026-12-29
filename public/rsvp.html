@@ -91,8 +91,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 20px;
-      padding: 18px 0;
-      margin-bottom: 34px;
+      padding: 14px 0 0;
+      margin-bottom: 6px;
       font-size: 0.85rem;
       font-weight: 600;
     }
@@ -100,13 +100,13 @@
     .logos img {
       display: block;
       max-width: 56%;
-      height: 160px;
+      height: clamp(92px, 8.5vw, 140px);
       margin-left: clamp(0px, 5vw, 90px);
       object-fit: contain;
     }
 
     .logos img + img {
-      height: 108px;
+      height: clamp(98px, 9.2vw, 150px);
       margin-left: 0;
     }
 
@@ -215,6 +215,12 @@
       font-size: 0.85rem;
       line-height: 1.6;
       text-align: center;
+    }
+
+    .contact a {
+      color: var(--navy);
+      font-weight: 600;
+      overflow-wrap: anywhere;
     }
 
     .contact strong {
@@ -503,7 +509,7 @@
       background: #F0F4F8;
     }
 
-    .site-footer img {
+    .site-footer > img {
       display: block;
       width: 100%;
       height: clamp(160px, 20vw, 380px);
@@ -514,35 +520,97 @@
     }
 
     .footer-bar {
-      padding: 18px 20px;
+      padding: 16px 0;
       border-top: 3px solid var(--gold);
-      background: var(--navy);
-      color: #DCE6F2;
-      font-size: 0.8rem;
-      line-height: 1.7;
+      background: #FFFFFF;
+      color: var(--navy);
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px 24px;
+    }
+
+    .footer-logos {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .footer-logos img {
+      display: block;
+      height: 60px;
+      max-width: 100%;
+      object-fit: contain;
+    }
+
+    .footer-title {
+      margin: 0;
+      font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+      font-size: 1.05rem;
+      font-weight: 700;
       text-align: center;
     }
 
-    .footer-bar strong {
+    .footer-host {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.6;
+      text-align: right;
+    }
+
+    .footer-host strong {
       display: block;
-      color: #FFFFFF;
+      color: var(--navy);
       font-size: 0.9rem;
     }
 
+    @media (min-width: 761px) {
+      .page-shell,
+      .wrap {
+        width: 70%;
+        margin: 0 auto;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .footer-grid {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+
+      .footer-host {
+        text-align: center;
+      }
+    }
+
     @media (max-width: 760px) {
+      .footer-logos img {
+        height: 46px;
+        max-width: 60%;
+      }
+
+      .footer-logos {
+        justify-content: center;
+      }
+
       .logos img {
-        height: 92px;
-        margin-left: 6px;
+        height: 70px;
+        margin-left: 0;
       }
 
       .logos img + img {
-        height: 60px;
+        max-width: 68%;
+        height: 72px;
         margin-left: 0;
       }
 
       .logos {
-        padding: 14px 0;
-        margin-bottom: 24px;
+        padding: 12px 0 0;
+        margin-bottom: 8px;
       }
 
       .banner {
@@ -620,7 +688,7 @@
           <svg class="info-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
         </div>
       </div>
-      <p class="contact"><strong>Queries / Contact:</strong> Dr. Paresh Patel, Director, Innovation and Industry Engagement (UoE–GBU Partnership)</p>
+      <p class="contact"><strong>Queries / Contact:</strong> Dr. Paresh Patel, Director, Innovation and Industry Engagement (UoE–GBU Partnership), <a href="mailto:Paresh.Patel@ed.ac.uk">Paresh.Patel@ed.ac.uk</a></p>
     </section>
 
     <section id="form-card" class="form-card" aria-labelledby="form-title">
@@ -694,8 +762,14 @@
   <footer class="site-footer">
     <img src="/logos/gbu-building.jpg" alt="Gujarat Biotechnology University building" width="1970" height="500" loading="lazy">
     <div class="footer-bar">
-      <strong>Gujarat Biotechnology University</strong>
-      GBU Campus, GIFT City Road, Gandhinagar, Gujarat, India
+      <div class="wrap footer-grid">
+        <div class="footer-logos">
+          <img src="/logos/gbu.png" alt="Gujarat Biotechnology University">
+          <img src="/logos/uoe.png" alt="University of Edinburgh">
+        </div>
+        <p class="footer-title">Pre-Vibrant BioVenture Connect 2027</p>
+        <p class="footer-host"><strong>Gujarat Biotechnology University</strong>GBU Campus, GIFT City Road, Gandhinagar, Gujarat, India</p>
+      </div>
     </div>
   </footer>
 
