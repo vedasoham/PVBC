@@ -1,5 +1,6 @@
 // Routes: /rsvp and POST /api/rsvp are public; everything else needs an admin login.
-// Secrets: ADMIN_USERS ("id:password,id2:password2"), SESSION_SECRET, APPS_SCRIPT_URL, APPS_SCRIPT_KEY.
+// Secrets: ADMIN_USERS ("id:password,id2:password2"), SESSION_SECRET, APPS_SCRIPT_URL, APPS_SCRIPT_KEY,
+// MAIL_USERS ("id,id2": the admin IDs allowed to send email).
 const SESSION_HOURS = 8;
 const COOKIE = 'pvbc_session';
 const FIELDS = ['attendance', 'fullName', 'title', 'org', 'email', 'phone'];
@@ -41,6 +42,9 @@ export default {
     if (!user) {
       return path.startsWith('/api/') ? json({ error: 'Please sign in again.' }, 401) : redirect('/login');
     }
+    if (path === '/api/email') {
+      return post ? sendEmails(request, env, user) : json({ error: 'Method not allowed.' }, 405);
+    }
     if (path === '/api/responses' || path === '/api/export') {
       let rows;
       try {
@@ -49,7 +53,7 @@ export default {
         console.error(error);
         return json({ error: 'Could not read the master sheet.' }, 502);
       }
-      return path === '/api/export' ? csv(rows) : json({ user, rows });
+      return path === '/api/export' ? csv(filterRows(rows, url.searchParams)) : json({ user, rows, canEmail: canEmail(env, user) });
     }
 
     const asset = await env.ASSETS.fetch(request);
@@ -90,6 +94,50 @@ async function submitRsvp(request, env) {
     return json({ error: 'Your response could not be saved. Please try again or contact the organisers.' }, 502);
   }
   return json({ id: record.id });
+}
+
+function filterRows(rows, params) {
+  const attendance = { Accepted: 'Yes', Declined: 'No' }[params.get('attendance')];
+  const starts = (value, prefix) => !prefix || String(value ?? '').startsWith(prefix);
+  return rows.filter((row) => starts(row.attendance, attendance)
+    && starts(row.travel, params.get('travel')) && starts(row.accommodation, params.get('accommodation')));
+}
+
+function canEmail(env, user) {
+  return (env.MAIL_USERS ?? '').split(',').map((id) => id.trim()).includes(user);
+}
+
+async function sendEmails(request, env, user) {
+  if (!canEmail(env, user)) {
+    return json({ error: 'Your ID is not allowed to send email.' }, 403);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Invalid request.' }, 400);
+  }
+  // One response's confirmation email, from its button on the dashboard.
+  if (typeof body?.id === 'string') {
+    try {
+      return json(await callSheet(env, { action: 'confirm', id: body.id }));
+    } catch (error) {
+      console.error(error);
+      return json({ error: 'Email was not sent. ' + error.message }, 502);
+    }
+  }
+  const subject = String(body?.subject ?? '').trim();
+  const message = String(body?.message ?? '').trim();
+  if (!['Accepted', 'Declined'].includes(body?.group) || !subject || !message
+    || subject.length > 200 || message.length > 10000) {
+    return json({ error: 'Choose a group and enter a subject (200 characters) and a message (10,000 characters).' }, 400);
+  }
+  try {
+    return json(await callSheet(env, { action: 'email', group: body.group, subject, message, test: body.test === true }));
+  } catch (error) {
+    console.error(error);
+    return json({ error: 'Email was not sent. ' + error.message }, 502);
+  }
 }
 
 async function callSheet(env, data) {

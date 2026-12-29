@@ -8,12 +8,71 @@ const KEYS = ['id', 'timestamp', 'attendance', 'fullName', 'title', 'org', 'emai
 const HEADERS = ['ID', 'Timestamp', 'Attendance', 'Full Name', 'Title / Designation',
   'Organisation / Institution', 'Email', 'Phone', 'Source',
   'Travel', 'Accommodation'];
+const LOG_NAME = 'Mail_Log';
+const BATCH_SIZE = 40;
+
+// Automatic reply to everyone who submits the form. Edit the wording here, then deploy a new version.
+// {name} and {organisation} are replaced. A blank line (\n\n) starts a new paragraph.
+const EMAILS = {
+  Accepted: {
+    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    status: 'RSVP Confirmed', colour: '#047857', tint: '#ECFDF5',
+    before: 'Dear {name},\n\n' +
+      'Thank you for confirming your presence. We look forward to welcoming you at the Gujarat ' +
+      'Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by ' +
+      'Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).',
+    after: 'The detailed programme schedule and arrival instructions will be shared with you closer ' +
+      'to the event. For any queries or assistance, please contact Dr. Paresh Patel, Director, ' +
+      'Innovation and Industry Engagement (UoE–GBU Partnership), at Paresh.Patel@ed.ac.uk.'
+  },
+  // Attending, and arranging both their own travel and accommodation.
+  SelfArranged: {
+    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect (9\u201310 January 2027)',
+    status: 'RSVP Confirmed', colour: '#047857', tint: '#ECFDF5',
+    before: 'Dear {name},\n\n' +
+      'Thank you for confirming your presence. We look forward to welcoming you at the Gujarat ' +
+      'Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by ' +
+      'Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).\n\n' +
+      'We have noted that you will be making your own travel and accommodation arrangements.',
+    after: 'The detailed programme schedule and venue arrival instructions will be shared with you ' +
+      'closer to the event. If your travel or accommodation plans change, or for any queries, please ' +
+      'contact Dr. Paresh Patel, Director, Innovation and Industry Engagement (UoE\u2013GBU ' +
+      'Partnership), at Paresh.Patel@ed.ac.uk.'
+  },
+  Declined: {
+    subject: 'Response Recorded: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    status: 'Response Recorded', colour: '#334155', tint: '#F1F5F9',
+    before: 'Dear {name},\n\n' +
+      'Thank you for letting us know. While we regret that you are unable to join us on this occasion ' +
+      'for Pre-Vibrant BioVenture Connect, we value your association and look forward to welcoming ' +
+      'you at future events. Should your schedule change, or if you would like to nominate a ' +
+      'representative from {organisation}, please feel free to reach out to Dr. Paresh Patel, ' +
+      'Director, Innovation and Industry Engagement (UoE–GBU Partnership), at Paresh.Patel@ed.ac.uk.',
+    after: ''
+  }
+};
+const EVENT_DETAILS = [['Dates', '9–10 January 2027'],
+  ['Venue', 'GBU Campus, GIFT City Road, Gandhinagar, Gujarat, India']];
+const SIGN_OFF = 'Warm regards,\nOrganising Committee\nPre-Vibrant BioVenture Connect 2027\n' +
+  'Gujarat Biotechnology University & University of Edinburgh';
+const CONTACT = 'Paresh.Patel@ed.ac.uk';
+const REPLY_FOOTER = 'This is a computer-generated email. Please do not reply to it.';
+// Logos in the email are loaded from the website.
+const SITE = 'https://pvbc.bioventure.workers.dev';
 
 function doPost(e) {
   const payload = JSON.parse(e.postData.contents);
   const apiKey = PropertiesService.getScriptProperties().getProperty('API_KEY');
   if (!apiKey || payload.key !== apiKey) {
     return reply({ status: 'error', message: 'Unauthorized' });
+  }
+
+  // Email runs outside the lock below, so RSVP submissions are not held up while sending.
+  if (payload.action === 'confirm') {
+    return reply(resendConfirmation(payload.id));
+  }
+  if (payload.action === 'email') {
+    return reply(sendEmails(payload));
   }
 
   const lock = LockService.getScriptLock();
@@ -32,6 +91,9 @@ function doPost(e) {
       sheet.appendRow(KEYS.map(function (key) {
         return key === 'timestamp' ? new Date() : "'" + (payload.record[key] || '');
       }));
+      SpreadsheetApp.flush();
+      lock.releaseLock();
+      sendConfirmation(payload.record);
       return reply({ status: 'ok' });
     }
 
@@ -47,6 +109,198 @@ function doPost(e) {
     return reply({ status: 'error', message: 'Unknown action' });
   } finally {
     lock.releaseLock();
+  }
+}
+
+// Run this once from the editor to grant the email permission, before deploying.
+function authorizeMail() {
+  Logger.log('This account: ' + Session.getEffectiveUser().getEmail());
+  Logger.log('Send-as addresses: ' + GmailApp.getAliases().join(', '));
+  Logger.log('Emails left today: ' + MailApp.getRemainingDailyQuota());
+}
+
+// The response is already saved, so a mail problem must never make the submission fail.
+function sendConfirmation(record) {
+  try {
+    // The form is public: send one address at most one reply per attendance answer in 6 hours.
+    const cache = CacheService.getScriptCache();
+    const key = 'reply:' + String(record.email).trim().toLowerCase() + ':' + record.attendance;
+    if (cache.get(key)) return;
+    deliverConfirmation(record);
+    cache.put(key, '1', 21600);
+  } catch (error) {
+    console.error('Confirmation email failed: ' + error);
+  }
+}
+
+function deliverConfirmation(record) {
+  const email = String(record.email).trim().toLowerCase();
+  const own = function (value) { return String(value || '').indexOf('No') === 0; };
+  const group = String(record.attendance).indexOf('Yes') !== 0 ? 'Declined'
+    : own(record.travel) && own(record.accommodation) ? 'SelfArranged' : 'Accepted';
+  const template = EMAILS[group];
+  // Do not let a link typed into the form go out in an official email.
+  const safe = function (value, fallback) {
+    const text = String(value || '');
+    return !text || text.length > 120 || /:\/\/|www\.|@|\.(com|net|org|in)\b/i.test(text) ? fallback : text;
+  };
+  const fill = function (text) {
+    return text.split('{name}').join(safe(record.fullName, 'Participant'))
+      .split('{organisation}').join(safe(record.org, 'your organisation'));
+  };
+  const before = fill(template.before);
+  const after = fill(template.after);
+  const body = [before, eventRows(record.id).map(function (row) { return row.join(': '); }).join('\n'),
+    after, SIGN_OFF, REPLY_FOOTER].filter(String).join('\n\n');
+
+  const properties = PropertiesService.getScriptProperties();
+  const sender = String(properties.getProperty('SENDER_EMAIL') || '').trim().toLowerCase();
+  const options = {
+    name: properties.getProperty('SENDER_NAME') || 'BioVenture Connect',
+    htmlBody: emailHtml(group, before, after, record.id)
+  };
+  if (sender && GmailApp.getAliases().some(function (alias) { return alias.toLowerCase() === sender; })) {
+    options.from = sender;
+  }
+  GmailApp.sendEmail(email, template.subject, body, options);
+  return email;
+}
+
+// The dashboard's per-response button: sends that person's email again.
+function resendConfirmation(id) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const values = (sheet ? sheet.getDataRange().getValues().slice(1) : []).filter(function (row) {
+    return String(row[0]) === String(id);
+  })[0];
+  if (!values) return { status: 'error', message: 'That response was not found.' };
+  const record = {};
+  KEYS.forEach(function (key, index) { record[key] = values[index]; });
+  try {
+    return { status: 'ok', sentTo: deliverConfirmation(record) };
+  } catch (error) {
+    return { status: 'error', message: String(error.message || error) };
+  }
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function eventRows(id) {
+  return id ? EVENT_DETAILS.concat([['Confirmation ID', String(id)]]) : EVENT_DETAILS;
+}
+
+// Tables and inline styles, because email apps ignore most other page styling.
+function emailHtml(group, before, after, id) {
+  const template = EMAILS[group];
+  const paragraphs = function (text, style) {
+    return text.split('\n\n').filter(String).map(function (part) {
+      return '<p style="' + style + '">' + escapeHtml(part).replace(/\n/g, '<br>')
+        .split(CONTACT).join('<a href="mailto:' + CONTACT + '" style="color:#1E3A8A;text-decoration:underline">' + CONTACT + '</a>') + '</p>';
+    }).join('');
+  };
+  const text = 'margin:0 0 16px;color:#1F2937;font-size:15px;line-height:1.65;text-align:justify';
+  const rows = eventRows(id).map(function (row) {
+    return '<tr><td style="padding:3px 16px;color:#64748B;font-size:13px;vertical-align:top;white-space:nowrap;width:1%">' + row[0] +
+      '</td><td style="padding:3px 16px 3px 0;color:#1F2937;font-size:13px">' + escapeHtml(row[1]) + '</td></tr>';
+  }).join('');
+  const logo = function (file, alt, align, width) {
+    return '<td width="50%" align="' + align + '"><img src="' + SITE + '/logos/' + file + '" alt="' + alt +
+      '" width="' + width + '" style="max-width:100%;height:auto;border:0"></td>';
+  };
+
+  return '<div style="margin:0;padding:24px 8px;background:#F8FAFC;font-family:Arial,Helvetica,sans-serif">' +
+    '<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0">' +
+    '<tr><td align="center" style="padding:16px 24px 12px;color:#1E3A8A;font-size:13px;font-weight:bold">' +
+    'Pre-Vibrant BioVenture Connect | 2027 | Gujarat Biotechnology University</td></tr>' +
+    '<tr><td align="center" style="padding:11px 24px;background:' + template.tint + ';color:' + template.colour + ';font-size:16px;font-weight:bold">' +
+    template.status + '</td></tr>' +
+    '<tr><td style="padding:24px 28px 0">' + paragraphs(before, text) +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#F8FAFC;border:1px solid #E2E8F0">' +
+    '<tr><td colspan="2" style="padding:12px 16px 5px;color:#1E3A8A;font-size:13px;font-weight:bold">Event Details</td></tr>' +
+    rows + '<tr><td colspan="2" style="height:9px"></td></tr></table>' +
+    paragraphs(after, text) + paragraphs(SIGN_OFF, text) + '</td></tr>' +
+    '<tr><td align="center" style="padding:14px 24px;background:#F8FAFC;border-top:1px solid #E2E8F0">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:12px"><tr>' +
+    logo('gbu-webLogo.png', 'Gujarat Biotechnology University', 'left', 138) + logo('uoe.png', 'University of Edinburgh', 'right', 175) +
+    '</tr></table>' +
+    paragraphs(REPLY_FOOTER + '\nGujarat Biotechnology University, GIFT City Road, Gandhinagar', 'margin:0;color:#64748B;font-size:12px;line-height:1.7') +
+    '</td></tr></table></div>';
+}
+
+// Script Properties: SENDER_EMAIL (the director's address) and, optionally, SENDER_NAME.
+function sendEmails(payload) {
+  const properties = PropertiesService.getScriptProperties();
+  const sender = String(properties.getProperty('SENDER_EMAIL') || '').trim().toLowerCase();
+  const account = Session.getEffectiveUser().getEmail().toLowerCase();
+  const aliases = GmailApp.getAliases().map(function (alias) { return alias.toLowerCase(); });
+  if (!sender || (sender !== account && aliases.indexOf(sender) === -1)) {
+    return { status: 'error', message: 'SENDER_EMAIL is missing or is not a send-as address of ' + account + '.' };
+  }
+
+  const options = {};
+  if (sender !== account) options.from = sender;
+  const name = properties.getProperty('SENDER_NAME');
+  if (name) options.name = name;
+  const send = function (to, fullName, id) {
+    const text = payload.message.split('{name}').join(fullName);
+    GmailApp.sendEmail(to, payload.subject, text + (id ? '\n\nConfirmation ID: ' + id : '') + '\n\n' + SIGN_OFF,
+      Object.assign({ htmlBody: emailHtml(payload.group, text, '', id) }, options));
+  };
+
+  if (payload.test) {
+    send(sender, 'Test Recipient');
+    return { status: 'ok', testSentTo: sender };
+  }
+
+  // One send at a time, so a double click cannot email anyone twice.
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  const busy = cache.get('mailing');
+  if (!busy) cache.put('mailing', '1', 360);
+  lock.releaseLock();
+  if (busy) return { status: 'error', message: 'Another send is in progress. Try again in a few minutes.' };
+
+  try {
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    let log = spreadsheet.getSheetByName(LOG_NAME);
+    if (!log) {
+      log = spreadsheet.insertSheet(LOG_NAME);
+      log.appendRow(['Sent at', 'Email', 'Group', 'Subject']);
+    }
+    const done = {};
+    log.getDataRange().getValues().slice(1).forEach(function (row) {
+      if (row[2] === payload.group && String(row[3]) === payload.subject) done[row[1]] = true;
+    });
+
+    // The latest response from each address decides which group it is in.
+    const latest = {};
+    const master = spreadsheet.getSheetByName(SHEET_NAME);
+    (master ? master.getDataRange().getValues().slice(1) : []).forEach(function (values) {
+      const email = String(values[KEYS.indexOf('email')]).trim().toLowerCase();
+      if (email) latest[email] = values;
+    });
+    const prefix = payload.group === 'Accepted' ? 'Yes' : 'No';
+    const pending = Object.keys(latest).filter(function (email) {
+      return String(latest[email][KEYS.indexOf('attendance')]).indexOf(prefix) === 0 && !done[email];
+    });
+
+    const batch = pending.slice(0, Math.min(BATCH_SIZE, MailApp.getRemainingDailyQuota()));
+    const failed = [];
+    let sent = 0;
+    batch.forEach(function (email) {
+      try {
+        send(email, latest[email][KEYS.indexOf('fullName')], latest[email][KEYS.indexOf('id')]);
+        log.appendRow([new Date(), "'" + email, payload.group, "'" + payload.subject]);
+        sent++;
+      } catch (error) {
+        failed.push(email);
+      }
+    });
+    return { status: 'ok', sent: sent, failed: failed, remaining: pending.length - sent - failed.length };
+  } finally {
+    cache.remove('mailing');
   }
 }
 

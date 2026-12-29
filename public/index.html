@@ -436,6 +436,48 @@
       color: #ffffff;
     }
 
+    .filters label,
+    .email-form label {
+      display: grid;
+      gap: 5px;
+      color: #475569;
+      font-size: 0.78rem;
+      font-weight: 750;
+    }
+
+    .filters select,
+    .email-form select,
+    .email-form input,
+    .email-form textarea {
+      min-height: 38px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      color: #334155;
+      font: inherit;
+      font-weight: 500;
+    }
+
+    .email-panel {
+      margin-top: 18px;
+    }
+
+    .email-panel[hidden] {
+      display: none;
+    }
+
+    .email-form {
+      display: grid;
+      gap: 12px;
+      max-width: 720px;
+    }
+
+    .email-form textarea {
+      min-height: 200px;
+      resize: vertical;
+    }
+
     .table-scroll {
       overflow-x: auto;
       border: 1px solid var(--line);
@@ -444,7 +486,7 @@
 
     table {
       width: 100%;
-      min-width: 1020px;
+      min-width: 1120px;
       border-collapse: collapse;
       text-align: left;
     }
@@ -885,9 +927,9 @@
         width: 100%;
       }
 
-      .filter-button {
+      .filters label {
         flex: 1;
-        padding-inline: 9px;
+        min-width: 130px;
       }
 
       .side-nav {
@@ -947,7 +989,7 @@
         </div>
         <div class="filters">
           <button id="refresh" class="filter-button" type="button">Refresh</button>
-          <a class="primary-button" href="/api/export" download>Download CSV</a>
+          <a id="download-csv" class="primary-button" href="/api/export" download>Download CSV</a>
         </div>
       </header>
 
@@ -960,10 +1002,10 @@
       <div class="panel dashboard-panel">
         <div class="table-toolbar">
           <h2>Responses</h2>
-          <div class="filters" role="group" aria-label="Filter responses by attendance">
-            <button class="filter-button" type="button" data-filter="All" aria-pressed="true">All</button>
-            <button class="filter-button" type="button" data-filter="Accepted" aria-pressed="false">Accepted</button>
-            <button class="filter-button" type="button" data-filter="Declined" aria-pressed="false">Declined</button>
+          <div class="filters" role="group" aria-label="Filter responses">
+            <label>Attendance<select id="filter-attendance" data-filter="attendance"><option value="">All</option><option value="Accepted">Accepted</option><option value="Declined">Declined</option></select></label>
+            <label>Travel<select id="filter-travel" data-filter="travel"><option value="">All</option><option value="Yes">Needed</option><option value="No">Arranging own</option></select></label>
+            <label>Accommodation<select id="filter-accommodation" data-filter="accommodation"><option value="">All</option><option value="Yes">Needed</option><option value="No">Arranging own</option></select></label>
           </div>
         </div>
         <div class="table-scroll">
@@ -978,11 +1020,31 @@
                 <th scope="col">Travel</th>
                 <th scope="col">Accommodation</th>
                 <th scope="col">Submitted</th>
+                <th scope="col" id="email-column" hidden>Email</th>
               </tr>
             </thead>
             <tbody id="registration-rows"></tbody>
           </table>
         </div>
+      </div>
+
+      <div id="email-panel" class="panel dashboard-panel email-panel" hidden>
+        <div class="table-toolbar"><h2>Send email</h2></div>
+        <form id="email-form" class="email-form">
+          <label>Send to
+            <select id="email-group">
+              <option value="Accepted">Accepted: "Yes, I accept"</option>
+              <option value="Declined">Declined: "No, I regretfully decline"</option>
+            </select>
+          </label>
+          <label>Subject<input id="email-subject" type="text" maxlength="200" required></label>
+          <label>Message (write {name} where the person's name should appear)<textarea id="email-message" maxlength="10000" required></textarea></label>
+          <div class="filters">
+            <button id="email-test" class="filter-button" type="button">Send test to sender</button>
+            <button class="primary-button" type="submit">Send emails</button>
+          </div>
+          <p id="email-status" role="status" aria-live="polite"></p>
+        </form>
       </div>
     </section>
   </main>
@@ -1013,7 +1075,8 @@
   <script>
     const EVENT_START = new Date('2027-01-09T09:00:00+05:30');
 
-    let activeFilter = 'All';
+    let canEmail = false;
+    const filters = { attendance: '', travel: '', accommodation: '' };
     let responses = [];
 
     const views = {
@@ -1101,7 +1164,7 @@
       const row = document.createElement('tr');
       const cell = appendCell(row, message);
       cell.className = 'empty-table';
-      cell.colSpan = 8;
+      cell.colSpan = canEmail ? 9 : 8;
       document.getElementById('registration-rows').replaceChildren(row);
     }
 
@@ -1118,10 +1181,12 @@
       document.getElementById('kpi-declined').textContent = String(responses.length - accepted);
 
       const visible = responses.filter(function (record) {
-        return activeFilter === 'All' || attendanceOf(record) === activeFilter;
+        return (!filters.attendance || attendanceOf(record) === filters.attendance)
+          && String(record.travel || '').startsWith(filters.travel)
+          && String(record.accommodation || '').startsWith(filters.accommodation);
       });
       if (visible.length === 0) {
-        showTableMessage('No responses yet.');
+        showTableMessage(responses.length ? 'No responses match these filters.' : 'No responses yet.');
         return;
       }
 
@@ -1149,8 +1214,43 @@
         appendCell(row, record.travel || '—');
         appendCell(row, record.accommodation || '—');
         appendCell(row, new Date(record.timestamp).toLocaleString('en-IN'));
+        if (canEmail) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'filter-button';
+          button.textContent = 'Send email';
+          button.addEventListener('click', function () {
+            sendOne(record, button);
+          });
+          appendCell(row, button);
+        }
         tbody.appendChild(row);
       });
+    }
+
+    async function sendOne(record, button) {
+      if (!window.confirm('Send the ' + attendanceOf(record) + ' email to ' + record.email + '?')) {
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Sending…';
+      try {
+        const response = await fetch('/api/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: record.id })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error);
+        }
+        button.textContent = 'Sent';
+      } catch (error) {
+        button.textContent = 'Send email';
+        window.alert(error.message);
+      } finally {
+        button.disabled = false;
+      }
     }
 
     async function loadResponses() {
@@ -1166,6 +1266,9 @@
           throw new Error(data.error);
         }
         responses = data.rows;
+        canEmail = Boolean(data.canEmail);
+        document.getElementById('email-panel').hidden = !canEmail;
+        document.getElementById('email-column').hidden = !canEmail;
         document.getElementById('admin-nav-status').textContent = 'Signed in as ' + data.user;
         renderDashboard();
       } catch (error) {
@@ -1201,14 +1304,81 @@
 
     document.getElementById('refresh').addEventListener('click', loadResponses);
 
-    document.querySelectorAll('[data-filter]').forEach(function (button) {
-      button.addEventListener('click', function () {
-        activeFilter = button.dataset.filter;
-        document.querySelectorAll('[data-filter]').forEach(function (other) {
-          other.setAttribute('aria-pressed', String(other === button));
-        });
+    document.querySelectorAll('[data-filter]').forEach(function (select) {
+      select.addEventListener('change', function () {
+        filters[select.dataset.filter] = select.value;
+        const query = new URLSearchParams(Object.entries(filters).filter(function (entry) { return entry[1]; }));
+        document.getElementById('download-csv').href = '/api/export' + (query.toString() ? '?' + query : '');
         renderDashboard();
       });
+    });
+
+    const emailForm = document.getElementById('email-form');
+    const emailStatus = document.getElementById('email-status');
+
+    function recipientCount(group) {
+      const latest = new Map();
+      responses.forEach(function (record) {
+        latest.set(String(record.email).trim().toLowerCase(), attendanceOf(record));
+      });
+      return Array.from(latest.values()).filter(function (value) { return value === group; }).length;
+    }
+
+    async function sendEmail(test) {
+      if (!emailForm.reportValidity()) {
+        return;
+      }
+      const email = {
+        group: document.getElementById('email-group').value,
+        subject: document.getElementById('email-subject').value.trim(),
+        message: document.getElementById('email-message').value.trim(),
+        test: test
+      };
+      if (!test && !window.confirm('Send "' + email.subject + '" to the ' + email.group + ' group (' + recipientCount(email.group) + ' addresses)? Anyone already sent this subject is skipped.')) {
+        return;
+      }
+
+      const buttons = emailForm.querySelectorAll('button');
+      buttons.forEach(function (button) { button.disabled = true; });
+      emailStatus.textContent = 'Sending…';
+      let sent = 0;
+      const failed = [];
+      try {
+        let result;
+        do {
+          const response = await fetch('/api/email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(email)
+          });
+          result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.error);
+          }
+          if (test) {
+            emailStatus.textContent = 'Test sent to ' + result.testSentTo + '.';
+            return;
+          }
+          sent += result.sent;
+          failed.push.apply(failed, result.failed);
+          emailStatus.textContent = 'Sending… ' + sent + ' sent.';
+        } while (result.remaining > 0 && result.sent > 0 && !result.failed.length);
+        emailStatus.textContent = sent + ' sent.'
+          + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : '')
+          + (result.remaining > 0 ? ' ' + result.remaining + ' still waiting; press Send again (the daily limit may be reached).' : '');
+      } catch (error) {
+        emailStatus.textContent = sent + ' sent. ' + error.message;
+      } finally {
+        buttons.forEach(function (button) { button.disabled = false; });
+      }
+    }
+
+    emailForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      sendEmail(false);
+    });
+    document.getElementById('email-test').addEventListener('click', function () {
+      sendEmail(true);
     });
 
     if (updateCountdown()) {
