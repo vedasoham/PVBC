@@ -62,6 +62,8 @@ const EVENT_DETAILS = [['Dates', '9–10 January 2027'],
   ['Venue', 'GBU Campus, GIFT City Road, Gandhinagar, Gujarat, India']];
 const SIGN_OFF = 'Warm regards,\nOrganising Committee\nPre-Vibrant BioVenture Connect 2027\n' +
   'Gujarat Biotechnology University & University of Edinburgh';
+// Every email goes from this address, or not at all.
+const SENDER = 'pa2director@gbu.edu.in';
 const CONTACT = 'Paresh.Patel@ed.ac.uk';
 const REPLY_FOOTER = 'This is a computer-generated email. Please do not reply to it.';
 // Logos in the email are loaded from the website.
@@ -129,6 +131,12 @@ function doPost(e) {
 function authorizeMail() {
   Logger.log('This account: ' + Session.getEffectiveUser().getEmail());
   Logger.log('Send-as addresses: ' + GmailApp.getAliases().join(', '));
+  try {
+    senderOptions();
+    Logger.log('Ready: emails will be sent from ' + SENDER);
+  } catch (error) {
+    Logger.log('NOT ready: ' + error.message);
+  }
   Logger.log('Emails left today: ' + MailApp.getRemainingDailyQuota());
 }
 
@@ -166,15 +174,8 @@ function deliverConfirmation(record) {
   const body = [before, eventRows(record.id).map(function (row) { return row.join(': '); }).join('\n'),
     after, SIGN_OFF, REPLY_FOOTER].filter(String).join('\n\n');
 
-  const properties = PropertiesService.getScriptProperties();
-  const sender = String(properties.getProperty('SENDER_EMAIL') || '').trim().toLowerCase();
-  const options = {
-    name: properties.getProperty('SENDER_NAME') || 'BioVenture Connect',
-    htmlBody: emailHtml(group, before, after, record.id)
-  };
-  if (sender && GmailApp.getAliases().some(function (alias) { return alias.toLowerCase() === sender; })) {
-    options.from = sender;
-  }
+  const options = senderOptions();
+  options.htmlBody = emailHtml(group, before, after, record.id);
   GmailApp.sendEmail(email, template.subject, body, options);
   return email;
 }
@@ -241,20 +242,25 @@ function emailHtml(group, before, after, id) {
     '</td></tr></table></div>';
 }
 
-// Script Properties: SENDER_EMAIL (the director's address) and, optionally, SENDER_NAME.
-function sendEmails(payload) {
-  const properties = PropertiesService.getScriptProperties();
-  const sender = String(properties.getProperty('SENDER_EMAIL') || '').trim().toLowerCase();
+// Fails unless this account is SENDER, or has it under Gmail "Send mail as".
+function senderOptions() {
   const account = Session.getEffectiveUser().getEmail().toLowerCase();
-  const aliases = GmailApp.getAliases().map(function (alias) { return alias.toLowerCase(); });
-  if (!sender || (sender !== account && aliases.indexOf(sender) === -1)) {
-    return { status: 'error', message: 'SENDER_EMAIL is missing or is not a send-as address of ' + account + '.' };
+  const options = { name: PropertiesService.getScriptProperties().getProperty('SENDER_NAME') || 'BioVenture Connect' };
+  if (account !== SENDER) {
+    const added = GmailApp.getAliases().some(function (alias) { return alias.toLowerCase() === SENDER; });
+    if (!added) throw new Error(SENDER + ' is not a send-as address of ' + account + '.');
+    options.from = SENDER;
   }
+  return options;
+}
 
-  const options = {};
-  if (sender !== account) options.from = sender;
-  const name = properties.getProperty('SENDER_NAME');
-  if (name) options.name = name;
+function sendEmails(payload) {
+  let options;
+  try {
+    options = senderOptions();
+  } catch (error) {
+    return { status: 'error', message: error.message };
+  }
   const send = function (to, fullName, id) {
     const text = payload.message.split('{name}').join(fullName);
     GmailApp.sendEmail(to, payload.subject, text + (id ? '\n\nConfirmation ID: ' + id : '') + '\n\n' + SIGN_OFF,
@@ -262,8 +268,8 @@ function sendEmails(payload) {
   };
 
   if (payload.test) {
-    send(sender, 'Test Recipient');
-    return { status: 'ok', testSentTo: sender };
+    send(SENDER, 'Test Recipient');
+    return { status: 'ok', testSentTo: SENDER };
   }
 
   // One send at a time, so a double click cannot email anyone twice.
