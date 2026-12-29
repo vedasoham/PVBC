@@ -23,38 +23,34 @@ const BATCH_SIZE = 40;
 const EMAILS = {
   Accepted: {
     subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
-    status: 'RSVP Confirmed', colour: '#047857', tint: '#ECFDF5',
-    before: 'Dear {name},\n\n' +
-      'Thank you for confirming your presence. We look forward to welcoming you at the Gujarat ' +
-      'Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by ' +
-      'Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).',
-    after: 'The detailed programme schedule and arrival instructions will be shared with you closer ' +
-      'to the event. For any queries or assistance, please contact Dr. Paresh Patel, Director, ' +
-      'Innovation and Industry Engagement (UoE–GBU Partnership), at Paresh.Patel@ed.ac.uk.'
+    status: 'RSVP Confirmed',
+    colour: '#047857',
+    tint: '#ECFDF5',
+    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).',
+    after: 'The detailed programme schedule and arrival instructions will be shared with you closer to the event. For any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
-  // Attending, and arranging both their own travel and accommodation.
   SelfArranged: {
-    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect (9\u201310 January 2027)',
-    status: 'RSVP Confirmed', colour: '#047857', tint: '#ECFDF5',
-    before: 'Dear {name},\n\n' +
-      'Thank you for confirming your presence. We look forward to welcoming you at the Gujarat ' +
-      'Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by ' +
-      'Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).\n\n' +
-      'We have noted that you will be making your own travel and accommodation arrangements.',
-    after: 'The detailed programme schedule and venue arrival instructions will be shared with you ' +
-      'closer to the event. If your travel or accommodation plans change, or for any queries, please ' +
-      'contact Dr. Paresh Patel, Director, Innovation and Industry Engagement (UoE\u2013GBU ' +
-      'Partnership), at Paresh.Patel@ed.ac.uk.'
+    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    status: 'RSVP Confirmed',
+    colour: '#047857',
+    tint: '#ECFDF5',
+    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).\n\nWe have noted that you will be making your own travel and accommodation arrangements.',
+    after: 'The detailed programme schedule and venue arrival instructions will be shared with you closer to the event. If your travel or accommodation plans change, or for any queries, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
+  },
+  Registered: {
+    subject: 'Registration Received: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    status: 'Registration Received',
+    colour: '#047857',
+    tint: '#ECFDF5',
+    before: 'Dear {name},\n\nThank you for registering for Pre-Vibrant BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE). We have received your details.',
+    after: 'Your registration is awaiting approval. You will receive an email from us soon.\n\nFor any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   Declined: {
     subject: 'Response Recorded: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
-    status: 'Response Recorded', colour: '#334155', tint: '#F1F5F9',
-    before: 'Dear {name},\n\n' +
-      'Thank you for letting us know. While we regret that you are unable to join us on this occasion ' +
-      'for Pre-Vibrant BioVenture Connect, we value your association and look forward to welcoming ' +
-      'you at future events. Should your schedule change, or if you would like to nominate a ' +
-      'representative from {organisation}, please feel free to reach out to Dr. Paresh Patel, ' +
-      'Director, Innovation and Industry Engagement (UoE–GBU Partnership), at Paresh.Patel@ed.ac.uk.',
+    status: 'Response Recorded',
+    colour: '#334155',
+    tint: '#F1F5F9',
+    before: 'Dear {name},\n\nThank you for letting us know. While we regret that you are unable to join us on this occasion for Pre-Vibrant BioVenture Connect, we value your association and look forward to welcoming you at future events. Should your schedule change, or if you would like to nominate a representative from {organisation}, please feel free to reach out to Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.',
     after: ''
   }
 };
@@ -64,7 +60,7 @@ const SIGN_OFF = 'Warm regards,\nOrganising Committee\nPre-Vibrant BioVenture Co
   'Gujarat Biotechnology University & University of Edinburgh';
 // Every email goes from this address, or not at all.
 const SENDER = 'pa2director@gbu.edu.in';
-const CONTACT = 'Paresh.Patel@ed.ac.uk';
+const CONTACT = 'placementcell@gbu.edu.in';
 const REPLY_FOOTER = 'This is a computer-generated email. Please do not reply to it.';
 // Logos in the email are loaded from the website.
 const SITE = 'https://pvbc.bioventure.workers.dev';
@@ -82,6 +78,9 @@ function doPost(e) {
   }
   if (payload.action === 'register') {
     return reply(saveRegistration(payload.record));
+  }
+  if (payload.action === 'confirmRegistration') {
+    return reply(resendRegistrationEmail(payload.id));
   }
   if (payload.action === 'confirm') {
     return reply(resendConfirmation(payload.id));
@@ -154,17 +153,56 @@ function sendConfirmation(record) {
   }
 }
 
+// Do not let a link typed into a public form go out in an official email.
+function safe(value, fallback) {
+  const text = String(value || '');
+  return !text || text.length > 120 || /:\/\/|www\.|@|\.(com|net|org|in)\b/i.test(text) ? fallback : text;
+}
+
+// The registration is already saved, so a mail problem must never make the submission fail.
+function sendRegistrationEmail(record) {
+  try {
+    const email = String(record.email).trim().toLowerCase();
+    // The form is public: at most one of these per address in 6 hours.
+    const cache = CacheService.getScriptCache();
+    if (cache.get('registered:' + email)) return;
+    deliverRegistrationEmail(record);
+    cache.put('registered:' + email, '1', 21600);
+  } catch (error) {
+    console.error('Registration email failed: ' + error);
+  }
+}
+
+function deliverRegistrationEmail(record) {
+  const email = String(record.email).trim().toLowerCase();
+  const template = EMAILS.Registered;
+  const before = template.before.split('{name}').join(safe(record.fullName, 'Participant'));
+  const rows = EVENT_DETAILS.concat([['Category', record.category], ['Registration ID', record.id]]);
+  const options = senderOptions();
+  options.htmlBody = emailHtml('Registered', before, template.after, '', rows);
+  GmailApp.sendEmail(email, template.subject, [before,
+    rows.map(function (row) { return row.join(': '); }).join('\n'),
+    template.after, SIGN_OFF, REPLY_FOOTER].join('\n\n'), options);
+  return email;
+}
+
+// The button on the dashboard's Register view: sends that participant's email again.
+function resendRegistrationEmail(id) {
+  const record = listRegistrations().filter(function (row) { return String(row.id) === String(id); })[0];
+  if (!record) return { status: 'error', message: 'That registration was not found.' };
+  try {
+    return { status: 'ok', sentTo: deliverRegistrationEmail(record) };
+  } catch (error) {
+    return { status: 'error', message: String(error.message || error) };
+  }
+}
+
 function deliverConfirmation(record) {
   const email = String(record.email).trim().toLowerCase();
   const own = function (value) { return String(value || '').indexOf('No') === 0; };
   const group = String(record.attendance).indexOf('Yes') !== 0 ? 'Declined'
     : own(record.travel) && own(record.accommodation) ? 'SelfArranged' : 'Accepted';
   const template = EMAILS[group];
-  // Do not let a link typed into the form go out in an official email.
-  const safe = function (value, fallback) {
-    const text = String(value || '');
-    return !text || text.length > 120 || /:\/\/|www\.|@|\.(com|net|org|in)\b/i.test(text) ? fallback : text;
-  };
   const fill = function (text) {
     return text.split('{name}').join(safe(record.fullName, 'Participant'))
       .split('{organisation}').join(safe(record.org, 'your organisation'));
@@ -205,7 +243,7 @@ function eventRows(id) {
 }
 
 // Tables and inline styles, because email apps ignore most other page styling.
-function emailHtml(group, before, after, id) {
+function emailHtml(group, before, after, id, details) {
   const template = EMAILS[group];
   const paragraphs = function (text, style) {
     return text.split('\n\n').filter(String).map(function (part) {
@@ -214,7 +252,7 @@ function emailHtml(group, before, after, id) {
     }).join('');
   };
   const text = 'margin:0 0 16px;color:#1F2937;font-size:15px;line-height:1.65;text-align:justify';
-  const rows = eventRows(id).map(function (row) {
+  const rows = (details || eventRows(id)).map(function (row) {
     return '<tr><td style="padding:3px 16px;color:#64748B;font-size:13px;vertical-align:top;white-space:nowrap;width:1%">' + row[0] +
       '</td><td style="padding:3px 16px 3px 0;color:#1F2937;font-size:13px">' + escapeHtml(row[1]) + '</td></tr>';
   }).join('');
@@ -346,6 +384,9 @@ function saveRegistration(record) {
     sheet.appendRow(REGISTRATIONS.map(function (column) {
       return column[0] === 'timestamp' ? new Date() : "'" + (record[column[0]] || '');
     }));
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+    sendRegistrationEmail(record);
     return { status: 'ok' };
   } finally {
     lock.releaseLock();

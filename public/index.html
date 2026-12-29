@@ -1080,6 +1080,7 @@
                 <th scope="col">Category</th>
                 <th scope="col">Details</th>
                 <th scope="col">Submitted</th>
+                <th scope="col" id="reg-email-column" hidden>Email</th>
               </tr>
             </thead>
             <tbody id="reg-rows"></tbody>
@@ -1272,8 +1273,9 @@
       });
     }
 
-    async function sendOne(record, button) {
-      if (!window.confirm('Send the ' + attendanceOf(record) + ' email to ' + record.email + '?')) {
+    async function sendOne(record, button, type) {
+      const kind = type === 'registration' ? 'registration' : attendanceOf(record);
+      if (!window.confirm('Send the ' + kind + ' email to ' + record.email + '?')) {
         return;
       }
       button.disabled = true;
@@ -1282,7 +1284,7 @@
         const response = await fetch('/api/email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: record.id })
+          body: JSON.stringify({ id: record.id, type: type })
         });
         const result = await response.json();
         if (!response.ok) {
@@ -1307,7 +1309,7 @@
       const row = document.createElement('tr');
       const cell = appendCell(row, message);
       cell.className = 'empty-table';
-      cell.colSpan = 7;
+      cell.colSpan = canEmail ? 8 : 7;
       document.getElementById('reg-rows').replaceChildren(row);
     }
 
@@ -1352,6 +1354,16 @@
         });
         appendCell(row, details);
         appendCell(row, new Date(record.timestamp).toLocaleString('en-IN'));
+        if (canEmail) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'filter-button';
+          button.textContent = 'Send email';
+          button.addEventListener('click', function () {
+            sendOne(record, button, 'registration');
+          });
+          appendCell(row, button);
+        }
         tbody.appendChild(row);
       });
     }
@@ -1369,6 +1381,8 @@
           throw new Error(data.error);
         }
         registrations = data.rows;
+        canEmail = Boolean(data.canEmail);
+        document.getElementById('reg-email-column').hidden = !canEmail;
         document.getElementById('admin-nav-status').textContent = 'Signed in as ' + data.user;
         renderRegistrations();
       } catch (error) {

@@ -56,7 +56,7 @@ export default {
         console.error(error);
         return json({ error: 'Could not read the registrations.' }, 502);
       }
-      if (path === '/api/registrations') return json({ user, rows });
+      if (path === '/api/registrations') return json({ user, rows, canEmail: canEmail(env, user) });
       const category = url.searchParams.get('category');
       return csv(rows.filter((row) => !category || row.category === category), REGISTRATION_COLUMNS, 'pvbc-registrations.csv');
     }
@@ -186,10 +186,11 @@ async function sendEmails(request, env, user) {
   } catch {
     return json({ error: 'Invalid request.' }, 400);
   }
-  // One response's confirmation email, from its button on the dashboard.
+  // One person's email, from the button beside their RSVP or registration.
   if (typeof body?.id === 'string') {
+    const action = body.type === 'registration' ? 'confirmRegistration' : 'confirm';
     try {
-      return json(await callSheet(env, { action: 'confirm', id: body.id }));
+      return json(await callSheet(env, { action, id: body.id }));
     } catch (error) {
       console.error(error);
       return json({ error: 'Email was not sent. ' + error.message }, 502);
