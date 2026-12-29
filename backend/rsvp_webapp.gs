@@ -4,10 +4,10 @@
 // 3. Deploy > New deployment > Web app; Execute as: Me; Who has access: Anyone.
 const SHEET_NAME = 'Master_Sheet';
 const KEYS = ['id', 'timestamp', 'attendance', 'fullName', 'title', 'org', 'email', 'phone', 'source',
-  'travel', 'accommodation'];
+  'travel', 'accommodation', 'emailSent'];
 const HEADERS = ['ID', 'Timestamp', 'Attendance', 'Full Name', 'Title / Designation',
   'Organisation / Institution', 'Email', 'Phone', 'Source',
-  'Travel', 'Accommodation'];
+  'Travel', 'Accommodation', 'Response Email'];
 const LOG_NAME = 'Mail_Log';
 // Participant registrations are kept on their own tab: [field, column heading].
 const REGISTRATIONS = [['id', 'ID'], ['timestamp', 'Timestamp'], ['fullName', 'Full Name'], ['email', 'Email'],
@@ -15,7 +15,9 @@ const REGISTRATIONS = [['id', 'ID'], ['timestamp', 'Timestamp'], ['fullName', 'F
   ['role', 'Role'], ['designation', 'Designation / Programme'], ['department', 'Department / Discipline'],
   ['overview', 'Overview'], ['stage', 'Startup Stage'], ['website', 'Website'],
   ['investorType', 'Investor Type'],
-  ['government', 'Government Representative'], ['expectations', 'Expectations'], ['consent', 'Consent']];
+  ['government', 'Government Representative'], ['expectations', 'Expectations'], ['consent', 'Consent'],
+  ['emailSent', 'Response Email']];
+const REGISTRATION_KEYS = REGISTRATIONS.map(function (column) { return column[0]; });
 const BATCH_SIZE = 40;
 
 // Automatic reply to everyone who submits the form. Edit the wording here, then deploy a new version.
@@ -145,11 +147,15 @@ function sendConfirmation(record) {
     // The form is public: send one address at most one reply per attendance answer in 6 hours.
     const cache = CacheService.getScriptCache();
     const key = 'reply:' + String(record.email).trim().toLowerCase() + ':' + record.attendance;
-    if (cache.get(key)) return;
+    if (cache.get(key)) {
+      markEmail(SHEET_NAME, KEYS, record.id, 'No: already emailed in the last 6 hours');
+      return;
+    }
     deliverConfirmation(record);
     cache.put(key, '1', 21600);
   } catch (error) {
     console.error('Confirmation email failed: ' + error);
+    markEmail(SHEET_NAME, KEYS, record.id, 'No: ' + (error.message || error));
   }
 }
 
@@ -165,11 +171,15 @@ function sendRegistrationEmail(record) {
     const email = String(record.email).trim().toLowerCase();
     // The form is public: at most one of these per address in 6 hours.
     const cache = CacheService.getScriptCache();
-    if (cache.get('registered:' + email)) return;
+    if (cache.get('registered:' + email)) {
+      markEmail('Registrations', REGISTRATION_KEYS, record.id, 'No: already emailed in the last 6 hours');
+      return;
+    }
     deliverRegistrationEmail(record);
     cache.put('registered:' + email, '1', 21600);
   } catch (error) {
     console.error('Registration email failed: ' + error);
+    markEmail('Registrations', REGISTRATION_KEYS, record.id, 'No: ' + (error.message || error));
   }
 }
 
@@ -183,6 +193,7 @@ function deliverRegistrationEmail(record) {
   GmailApp.sendEmail(email, template.subject, [before,
     rows.map(function (row) { return row.join(': '); }).join('\n'),
     template.after, SIGN_OFF, REPLY_FOOTER].join('\n\n'), options);
+  markEmail('Registrations', REGISTRATION_KEYS, record.id, sentNow());
   return email;
 }
 
@@ -193,6 +204,7 @@ function resendRegistrationEmail(id) {
   try {
     return { status: 'ok', sentTo: deliverRegistrationEmail(record) };
   } catch (error) {
+    markEmail('Registrations', REGISTRATION_KEYS, id, 'No: ' + (error.message || error));
     return { status: 'error', message: String(error.message || error) };
   }
 }
@@ -215,6 +227,7 @@ function deliverConfirmation(record) {
   const options = senderOptions();
   options.htmlBody = emailHtml(group, before, after, record.id);
   GmailApp.sendEmail(email, template.subject, body, options);
+  markEmail(SHEET_NAME, KEYS, record.id, sentNow());
   return email;
 }
 
@@ -230,6 +243,7 @@ function resendConfirmation(id) {
   try {
     return { status: 'ok', sentTo: deliverConfirmation(record) };
   } catch (error) {
+    markEmail(SHEET_NAME, KEYS, id, 'No: ' + (error.message || error));
     return { status: 'error', message: String(error.message || error) };
   }
 }
@@ -376,8 +390,9 @@ function saveRegistration(record) {
   try {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = spreadsheet.getSheetByName('Registrations') || spreadsheet.insertSheet('Registrations');
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(REGISTRATIONS.map(function (column) { return column[1]; }));
+    if (sheet.getLastColumn() < REGISTRATIONS.length) {
+      sheet.getRange(1, 1, 1, REGISTRATIONS.length)
+        .setValues([REGISTRATIONS.map(function (column) { return column[1]; })]);
       sheet.setFrozenRows(1);
     }
     // The leading apostrophe stores input as plain text, never as a formula.
@@ -390,6 +405,30 @@ function saveRegistration(record) {
     return { status: 'ok' };
   } finally {
     lock.releaseLock();
+  }
+}
+
+function sentNow() {
+  return 'Yes: ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, HH:mm');
+}
+
+// Writes the result in the "Response Email" column of the person's row. A later failure never
+// replaces an earlier "Yes", and a problem here never stops a submission or an email.
+function markEmail(sheetName, keys, id, result) {
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+    const rows = sheet.getDataRange().getValues();
+    const column = keys.indexOf('emailSent') + 1;
+    for (let index = rows.length - 1; index > 0; index--) {
+      if (String(rows[index][0]) === String(id)) {
+        if (result.indexOf('No') === 0 && String(rows[index][column - 1]).indexOf('Yes') === 0) return;
+        sheet.getRange(1, column).setValue('Response Email');
+        sheet.getRange(index + 1, column).setValue(result);
+        return;
+      }
+    }
+  } catch (error) {
+    console.error('Could not record the email result: ' + error);
   }
 }
 
