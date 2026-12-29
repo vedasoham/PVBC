@@ -444,7 +444,7 @@
 
     table {
       width: 100%;
-      min-width: 830px;
+      min-width: 1020px;
       border-collapse: collapse;
       text-align: left;
     }
@@ -975,6 +975,8 @@
                 <th scope="col">Organisation</th>
                 <th scope="col">Phone</th>
                 <th scope="col">Attendance</th>
+                <th scope="col">Travel</th>
+                <th scope="col">Accommodation</th>
                 <th scope="col">Submitted</th>
               </tr>
             </thead>
@@ -1099,7 +1101,7 @@
       const row = document.createElement('tr');
       const cell = appendCell(row, message);
       cell.className = 'empty-table';
-      cell.colSpan = 6;
+      cell.colSpan = 8;
       document.getElementById('registration-rows').replaceChildren(row);
     }
 
@@ -1144,6 +1146,8 @@
         status.className = 'status-badge status-' + (attendanceOf(record) === 'Accepted' ? 'approved' : 'rejected');
         status.textContent = attendanceOf(record);
         appendCell(row, status);
+        appendCell(row, record.travel || '—');
+        appendCell(row, record.accommodation || '—');
         appendCell(row, new Date(record.timestamp).toLocaleString('en-IN'));
         tbody.appendChild(row);
       });

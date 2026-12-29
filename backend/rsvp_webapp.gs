@@ -3,9 +3,11 @@
 // 2. Project Settings > Script Properties: add API_KEY = the APPS_SCRIPT_KEY value in .dev.vars.
 // 3. Deploy > New deployment > Web app; Execute as: Me; Who has access: Anyone.
 const SHEET_NAME = 'Master_Sheet';
-const KEYS = ['id', 'timestamp', 'attendance', 'fullName', 'title', 'org', 'email', 'phone', 'source'];
+const KEYS = ['id', 'timestamp', 'attendance', 'fullName', 'title', 'org', 'email', 'phone', 'source',
+  'travel', 'accommodation'];
 const HEADERS = ['ID', 'Timestamp', 'Attendance', 'Full Name', 'Title / Designation',
-  'Organisation / Institution', 'Email', 'Phone', 'Source'];
+  'Organisation / Institution', 'Email', 'Phone', 'Source',
+  'Travel', 'Accommodation'];
 
 function doPost(e) {
   const payload = JSON.parse(e.postData.contents);
@@ -19,15 +21,16 @@ function doPost(e) {
   try {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = spreadsheet.getSheetByName(SHEET_NAME) || spreadsheet.insertSheet(SHEET_NAME);
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(HEADERS);
+    // Also adds new column headings to a sheet that already has responses.
+    if (sheet.getLastColumn() < HEADERS.length) {
+      sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
       sheet.setFrozenRows(1);
     }
 
     if (payload.action === 'add') {
       // The leading apostrophe stores input as plain text, never as a formula.
       sheet.appendRow(KEYS.map(function (key) {
-        return key === 'timestamp' ? new Date() : "'" + payload.record[key];
+        return key === 'timestamp' ? new Date() : "'" + (payload.record[key] || '');
       }));
       return reply({ status: 'ok' });
     }

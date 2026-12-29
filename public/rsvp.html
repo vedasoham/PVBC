@@ -99,15 +99,9 @@
 
     .logos img {
       display: block;
-      max-width: 56%;
-      height: clamp(92px, 8.5vw, 140px);
-      margin-left: clamp(0px, 5vw, 90px);
+      max-width: 49%;
+      height: clamp(80px, 7vw, 128px);
       object-fit: contain;
-    }
-
-    .logos img + img {
-      height: clamp(98px, 9.2vw, 150px);
-      margin-left: 0;
     }
 
     .banner h1 {
@@ -352,7 +346,8 @@
       color: #dc2626;
     }
 
-    .field input {
+    .field input,
+    .field select {
       width: 100%;
       height: 42px;
       padding: 0 12px;
@@ -369,17 +364,23 @@
       color: #64748B;
     }
 
-    .field input:hover {
+    .field input:hover,
+    .field select:hover {
       border-color: #64748B;
     }
 
-    .field input:focus {
+    .field input:focus,
+    .field select:focus {
       border-color: var(--navy);
       box-shadow: 0 0 0 2px rgb(15 41 74 / 10%);
     }
 
     .field input[aria-invalid="true"] {
       border-color: #dc2626;
+    }
+
+    .travel-field[hidden] {
+      display: none;
     }
 
     .phone-hint {
@@ -541,7 +542,7 @@
 
     .footer-logos img {
       display: block;
-      height: 60px;
+      height: 46px;
       max-width: 100%;
       object-fit: contain;
     }
@@ -589,8 +590,8 @@
 
     @media (max-width: 760px) {
       .footer-logos img {
-        height: 46px;
-        max-width: 60%;
+        height: 40px;
+        max-width: 48%;
       }
 
       .footer-logos {
@@ -598,14 +599,7 @@
       }
 
       .logos img {
-        height: 70px;
-        margin-left: 0;
-      }
-
-      .logos img + img {
-        max-width: 68%;
-        height: 72px;
-        margin-left: 0;
+        height: clamp(40px, 13vw, 52px);
       }
 
       .logos {
@@ -666,7 +660,7 @@
   <header class="banner">
     <div class="wrap banner-copy">
       <div class="logos">
-        <img src="/logos/gbu.png" alt="Gujarat Biotechnology University" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
+        <img src="/logos/gbu-webLogo.png" alt="Gujarat Biotechnology University" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
         <img src="/logos/uoe.png" alt="University of Edinburgh" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
       </div>
       <h1><small>Pre-Vibrant</small> BioVenture Connect</h1>
@@ -740,6 +734,22 @@
             <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98XXX XXXXX" aria-describedby="phone-hint" required>
             <p id="phone-hint" class="phone-hint">Include country code if outside India; enter 8–15 digits.</p>
           </div>
+          <div class="field travel-field">
+            <label for="travel">Do you need travel arrangements? <span class="required-star">*</span></label>
+            <select id="travel" name="travel" required>
+              <option value="">Select an option</option>
+              <option>Yes, I need</option>
+              <option>No, I will arrange myself</option>
+            </select>
+          </div>
+          <div class="field travel-field">
+            <label for="accommodation">Do you need accommodation? <span class="required-star">*</span></label>
+            <select id="accommodation" name="accommodation" required>
+              <option value="">Select an option</option>
+              <option>Yes, I need</option>
+              <option>No, I will arrange myself</option>
+            </select>
+          </div>
         </div>
 
         <div class="form-actions">
@@ -764,7 +774,7 @@
     <div class="footer-bar">
       <div class="wrap footer-grid">
         <div class="footer-logos">
-          <img src="/logos/gbu.png" alt="Gujarat Biotechnology University">
+          <img src="/logos/gbu-webLogo.png" alt="Gujarat Biotechnology University">
           <img src="/logos/uoe.png" alt="University of Edinburgh">
         </div>
         <p class="footer-title">Pre-Vibrant BioVenture Connect 2027</p>
@@ -804,6 +814,16 @@
       document.getElementById('confirmation-title').focus();
     }
 
+    // Travel and accommodation are only asked of people who are attending.
+    function updateTravelFields() {
+      const declined = String(new FormData(form).get('attendance')).startsWith('No');
+      form.querySelectorAll('.travel-field').forEach(function (field) {
+        field.hidden = declined;
+        field.querySelector('select').disabled = declined;
+      });
+    }
+
+    form.addEventListener('change', updateTravelFields);
     phoneInput.addEventListener('input', validatePhone);
 
     form.addEventListener('submit', async function (event) {
@@ -820,7 +840,9 @@
         title: String(formData.get('title')).trim(),
         org: String(formData.get('org')).trim(),
         email: String(formData.get('email')).trim(),
-        phone: String(formData.get('phone')).trim()
+        phone: String(formData.get('phone')).trim(),
+        travel: formData.get('travel') || '',
+        accommodation: formData.get('accommodation') || ''
       };
 
       submitButton.disabled = true;
@@ -849,6 +871,7 @@
 
     document.getElementById('another-response').addEventListener('click', function () {
       form.reset();
+      updateTravelFields();
       phoneInput.setCustomValidity('');
       phoneInput.removeAttribute('aria-invalid');
       submitButton.disabled = false;

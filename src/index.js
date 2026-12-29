@@ -6,7 +6,7 @@ const FIELDS = ['attendance', 'fullName', 'title', 'org', 'email', 'phone'];
 const COLUMNS = [
   ['id', 'ID'], ['timestamp', 'Timestamp'], ['attendance', 'Attendance'], ['fullName', 'Full Name'],
   ['title', 'Title / Designation'], ['org', 'Organisation / Institution'], ['email', 'Email'],
-  ['phone', 'Phone'], ['source', 'Source']
+  ['phone', 'Phone'], ['source', 'Source'], ['travel', 'Travel'], ['accommodation', 'Accommodation']
 ];
 
 export default {
@@ -18,7 +18,7 @@ export default {
     if (path === '/rsvp' || path === '/rsvp.html') {
       return env.ASSETS.fetch(new Request(new URL('/rsvp', url), request));
     }
-    if (path === '/logos/gbu.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg') {
+    if (path === '/logos/gbu-weblogo.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg') {
       return env.ASSETS.fetch(request);
     }
     if (path === '/api/rsvp') {
@@ -70,6 +70,13 @@ async function submitRsvp(request, env) {
       return json({ error: 'Please fill in all required fields (200 characters maximum).' }, 400);
     }
     record[field] = value;
+  }
+  const attending = record.attendance.startsWith('Yes');
+  for (const field of ['travel', 'accommodation']) {
+    if (attending && !['Yes, I need', 'No, I will arrange my own'].includes(body[field])) {
+      return json({ error: 'Please answer the travel and accommodation questions.' }, 400);
+    }
+    record[field] = attending ? body[field] : '';
   }
   record.id = 'PVBC-' + crypto.randomUUID().slice(0, 8).toUpperCase();
   record.source = 'PVBC Official RSVP Form';
