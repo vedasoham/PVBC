@@ -18,6 +18,9 @@ export default {
     if (path === '/rsvp' || path === '/rsvp.html') {
       return env.ASSETS.fetch(new Request(new URL('/rsvp', url), request));
     }
+    if (path === '/register' || path === '/register.html') {
+      return env.ASSETS.fetch(new Request(new URL('/register', url), request));
+    }
     if (path === '/logos/gbu-weblogo.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg') {
       return env.ASSETS.fetch(request);
     }
