@@ -73,7 +73,7 @@ async function submitRsvp(request, env) {
   }
   const attending = record.attendance.startsWith('Yes');
   for (const field of ['travel', 'accommodation']) {
-    if (attending && !['Yes, I need', 'No, I will arrange my own'].includes(body[field])) {
+    if (attending && !['Yes, I need', 'No, I will arrange myself'].includes(body[field])) {
       return json({ error: 'Please answer the travel and accommodation questions.' }, 400);
     }
     record[field] = attending ? body[field] : '';
