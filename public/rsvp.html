@@ -59,14 +59,11 @@
     }
 
     .page-shell {
-      width: min(100% - 40px, 960px);
-      margin: 0 auto;
-      padding: 0 0 56px;
+      padding: 0 clamp(14px, 2.5vw, 40px) 16px;
     }
 
     .wrap {
-      width: min(100% - 40px, 960px);
-      margin: 0 auto;
+      padding: 0 clamp(14px, 2.5vw, 40px);
     }
 
     .banner {
@@ -103,12 +100,12 @@
     .logos img {
       display: block;
       max-width: 44%;
-      height: 88px;
+      height: 136px;
       object-fit: contain;
     }
 
     .logos img + img {
-      height: 58px;
+      height: 92px;
     }
 
     .banner h1 {
@@ -507,11 +504,11 @@
     .site-footer img {
       display: block;
       width: 100%;
-      height: clamp(180px, 25vw, 460px);
+      height: clamp(160px, 20vw, 380px);
       object-fit: cover;
       object-position: center bottom;
-      -webkit-mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 75%) 40%, transparent 100%);
-      mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 75%) 40%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 85%) 60%, transparent 100%);
+      mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 85%) 60%, transparent 100%);
     }
 
     .footer-bar {
@@ -531,17 +528,12 @@
     }
 
     @media (max-width: 760px) {
-      .page-shell,
-      .wrap {
-        width: calc(100% - 28px);
-      }
-
       .logos img {
-        height: 60px;
+        height: 80px;
       }
 
       .logos img + img {
-        height: 38px;
+        height: 52px;
       }
 
       .logos {
@@ -660,8 +652,8 @@
             <input id="full-name" name="fullName" type="text" autocomplete="name" placeholder="e.g., Dr. Ananya Sharma" required>
           </div>
           <div class="field">
-            <label for="title">Title / Designation <span class="required-star">*</span></label>
-            <input id="title" name="title" type="text" autocomplete="organization-title" placeholder="e.g., CEO / Professor / Director" required>
+            <label for="title">Title / Designation</label>
+            <input id="title" name="title" type="text" autocomplete="organization-title" placeholder="e.g., CEO / Professor / Director">
           </div>
           <div class="field full-width">
             <label for="organisation">Organisation / Institution <span class="required-star">*</span></label>

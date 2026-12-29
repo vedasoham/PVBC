@@ -66,8 +66,8 @@ async function submitRsvp(request, env) {
   const record = {};
   for (const field of FIELDS) {
     const value = typeof body?.[field] === 'string' ? body[field].trim() : '';
-    if (!value || value.length > 200) {
-      return json({ error: 'Please fill in every field (200 characters maximum).' }, 400);
+    if ((!value && field !== 'title') || value.length > 200) {
+      return json({ error: 'Please fill in all required fields (200 characters maximum).' }, 400);
     }
     record[field] = value;
   }
