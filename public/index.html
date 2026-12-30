@@ -344,8 +344,9 @@
     }
 
     .dashboard-view {
-      width: min(calc(100% - 180px), 1220px);
-      margin: 3vh 118px 0 auto;
+      width: min(calc(100% - 142px), 1500px);
+      /* Centred in the space left of the 94px sidebar. */
+      margin: 3vh 0 32px max(24px, calc((100% - 1594px) / 2));
     }
 
     .dashboard-title-row {
@@ -946,6 +947,19 @@
         transition-duration: 0.01ms !important;
       }
     }
+    .stats { max-width: 1280px; margin: 0 auto; padding: 24px clamp(16px, 4vw, 48px) 48px; }
+    @media (min-width: 1025px) { .stats { max-width: 1594px; padding: 24px 118px 48px 24px; } }
+    .decision select { display: block; min-width: 150px; }
+    .decision small { display: block; margin-top: 4px; color: var(--muted); }
+    .stats h2 { margin: 24px 0 10px; font-size: 1.05rem; }
+    .stats .stats-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .stats .stats-head h2 { margin: 0; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    button.stat-card { width: 100%; text-align: left; cursor: pointer; }
+    button.stat-card:hover, button.stat-card[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-soft); }
+    .stat-card span { display: block; }
+    .stats-note { color: var(--muted); font-size: 0.85rem; }
+    #stat-list { margin-top: 24px; }
   </style>
 </head>
 <body>
@@ -977,6 +991,28 @@
           </div>
         </div>
       </div>
+      <div class="stats">
+        <div class="stats-head">
+          <h2>Statistics</h2>
+          <button id="stats-refresh" class="filter-button" type="button">Refresh</button>
+        </div>
+        <p id="stats-note" class="stats-note" role="status">Loading…</p>
+        <h2>RSVP</h2>
+        <div class="stat-grid" data-group="rsvp"></div>
+        <h2>Travel and accommodation (people who accepted)</h2>
+        <div class="stat-grid" data-group="logistics"></div>
+        <h2>Registrations</h2>
+        <div class="stat-grid" data-group="registrations"></div>
+        <div id="stat-list" class="panel dashboard-panel" hidden>
+          <div class="table-toolbar"><h2 id="stat-title" tabindex="-1"></h2></div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr id="stat-head"></tr></thead>
+              <tbody id="stat-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="dashboard-view" class="view dashboard-view" aria-labelledby="dashboard-title" hidden>
@@ -984,7 +1020,7 @@
         <div class="section-heading" style="margin: 0">
           <div>
             <h1 id="dashboard-title">RSVP Responses</h1>
-            <p>All RSVP responses from the master sheet. <a href="/rsvp" target="_blank" rel="noopener">Open the RSVP form</a></p>
+            <p>All RSVP responses from the RSVP sheet. <a href="/rsvp" target="_blank" rel="noopener">Open the RSVP form</a></p>
           </div>
         </div>
         <div class="filters">
@@ -1020,6 +1056,7 @@
                 <th scope="col">Travel</th>
                 <th scope="col">Accommodation</th>
                 <th scope="col">Submitted</th>
+                <th scope="col">Response Email</th>
                 <th scope="col" id="email-column" hidden>Email</th>
               </tr>
             </thead>
@@ -1080,10 +1117,37 @@
                 <th scope="col">Category</th>
                 <th scope="col">Details</th>
                 <th scope="col">Submitted</th>
+                <th scope="col">Decision</th>
+                <th scope="col">Response Email</th>
                 <th scope="col" id="reg-email-column" hidden>Email</th>
               </tr>
             </thead>
             <tbody id="reg-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="users-view" class="view dashboard-view" aria-labelledby="users-title" hidden>
+      <header class="dashboard-title-row">
+        <div class="section-heading" style="margin: 0">
+          <div>
+            <h1 id="users-title">Users</h1>
+            <p>People you give a login can see the whole dashboard. They can only change registration decisions.</p>
+          </div>
+        </div>
+      </header>
+      <div class="panel dashboard-panel">
+        <form id="user-form" class="email-form">
+          <label>ID<input id="user-id" type="text" minlength="3" maxlength="60" autocomplete="off" required></label>
+          <label>Password (at least 8 characters)<input id="user-password" type="password" minlength="8" maxlength="100" autocomplete="new-password" required></label>
+          <div class="filters"><button class="primary-button" type="submit">Save user</button></div>
+          <p id="user-status" role="status" aria-live="polite">Saving an existing ID replaces its password.</p>
+        </form>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">ID</th><th scope="col">Created</th><th scope="col">Remove</th></tr></thead>
+            <tbody id="user-rows"></tbody>
           </table>
         </div>
       </div>
@@ -1105,6 +1169,9 @@
       <button class="nav-button" type="button" data-view="registrations">
         <span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Register</span>
       </button>
+      <button id="users-nav" class="nav-button" type="button" data-view="users" hidden>
+        <span class="nav-icon" aria-hidden="true">☺</span><span class="nav-label">Users</span>
+      </button>
       <a class="nav-button logout-nav" href="/logout">
         <span class="nav-icon" aria-hidden="true">↪</span><span class="nav-label">Logout</span>
       </a>
@@ -1123,7 +1190,8 @@
     const views = {
       home: document.getElementById('home-view'),
       dashboard: document.getElementById('dashboard-view'),
-      registrations: document.getElementById('registrations-view')
+      registrations: document.getElementById('registrations-view'),
+      users: document.getElementById('users-view')
     };
     const navButtons = document.querySelectorAll('.nav-button[data-view]');
     const sideNav = document.getElementById('side-nav');
@@ -1141,6 +1209,12 @@
           button.removeAttribute('aria-current');
         }
       });
+      if (name === 'users') {
+        userRequest();
+      }
+      if (name === 'home') {
+        loadStats();
+      }
       if (name === 'dashboard') {
         loadResponses();
       }
@@ -1209,7 +1283,7 @@
       const row = document.createElement('tr');
       const cell = appendCell(row, message);
       cell.className = 'empty-table';
-      cell.colSpan = canEmail ? 9 : 8;
+      cell.colSpan = canEmail ? 10 : 9;
       document.getElementById('registration-rows').replaceChildren(row);
     }
 
@@ -1259,6 +1333,7 @@
         appendCell(row, record.travel || '—');
         appendCell(row, record.accommodation || '—');
         appendCell(row, new Date(record.timestamp).toLocaleString('en-IN'));
+        appendCell(row, record.emailSent || '—');
         if (canEmail) {
           const button = document.createElement('button');
           button.type = 'button';
@@ -1274,7 +1349,7 @@
     }
 
     async function sendOne(record, button, type) {
-      const kind = type === 'registration' ? 'registration' : attendanceOf(record);
+      const kind = type === 'registration' ? (decisionOf(record) || 'registration received') : attendanceOf(record);
       if (!window.confirm('Send the ' + kind + ' email to ' + record.email + '?')) {
         return;
       }
@@ -1309,7 +1384,7 @@
       const row = document.createElement('tr');
       const cell = appendCell(row, message);
       cell.className = 'empty-table';
-      cell.colSpan = canEmail ? 8 : 7;
+      cell.colSpan = canEmail ? 10 : 9;
       document.getElementById('reg-rows').replaceChildren(row);
     }
 
@@ -1354,6 +1429,8 @@
         });
         appendCell(row, details);
         appendCell(row, new Date(record.timestamp).toLocaleString('en-IN'));
+        appendCell(row, decisionControl(record, renderRegistrations));
+        appendCell(row, record.emailSent || '—');
         if (canEmail) {
           const button = document.createElement('button');
           button.type = 'button';
@@ -1383,7 +1460,7 @@
         registrations = data.rows;
         canEmail = Boolean(data.canEmail);
         document.getElementById('reg-email-column').hidden = !canEmail;
-        document.getElementById('admin-nav-status').textContent = 'Signed in as ' + data.user;
+        signedIn(data);
         renderRegistrations();
       } catch (error) {
         console.error(error);
@@ -1414,13 +1491,261 @@
         canEmail = Boolean(data.canEmail);
         document.getElementById('email-panel').hidden = !canEmail;
         document.getElementById('email-column').hidden = !canEmail;
-        document.getElementById('admin-nav-status').textContent = 'Signed in as ' + data.user;
+        signedIn(data);
         renderDashboard();
       } catch (error) {
         console.error(error);
         showTableMessage('Could not load responses. Press Refresh to try again.');
       }
     }
+
+    function decisionOf(record) {
+      const value = String(record.approval || '');
+      return value.startsWith('Approved') ? 'Approved' : value.startsWith('Rejected') ? 'Rejected' : '';
+    }
+
+    function decisionControl(record, done) {
+      const box = document.createElement('div');
+      box.className = 'decision';
+      const current = decisionOf(record);
+      {
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', 'Decision for ' + record.fullName);
+        [['', 'Keep pending'], ['Approved', 'Approve'], ['Rejected', 'Reject']].forEach(function (choice) {
+          select.add(new Option(choice[1], choice[0]));
+        });
+        select.value = current;
+        select.addEventListener('change', async function () {
+          const decision = select.value;
+          const question = decision
+            ? (decision === 'Approved' ? 'Approve ' : 'Reject ') + record.fullName + '? An email will be sent to ' + record.email + '.'
+            : 'Move ' + record.fullName + ' back to pending? No email is sent.';
+          if (!window.confirm(question)) {
+            select.value = current;
+            return;
+          }
+          select.disabled = true;
+          try {
+            const response = await fetch('/api/approve', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: record.id, decision: decision })
+            });
+            const result = await response.json();
+            if (!response.ok) {
+              throw new Error(result.error);
+            }
+            record.approval = result.approval;
+            record.decisionEmail = result.decisionEmail;
+            done();
+            if (decision && String(result.decisionEmail).startsWith('No')) {
+              window.alert('The decision is saved, but the email was not sent. ' + result.decisionEmail);
+            }
+          } catch (error) {
+            select.value = current;
+            select.disabled = false;
+            window.alert(error.message);
+          }
+        });
+        box.appendChild(select);
+      }
+      if (record.decisionEmail) {
+        const note = document.createElement('small');
+        note.textContent = 'Mail: ' + record.decisionEmail;
+        box.appendChild(note);
+      }
+      return box;
+    }
+
+    // Each number counts people: the latest submission from each email address.
+    function onePerEmail(records, keepFirst) {
+      const people = new Map();
+      records.forEach(function (record) {
+        const email = String(record.email).trim().toLowerCase();
+        const earlier = people.get(email);
+        if (!earlier || !keepFirst || !keepFirst(earlier) || keepFirst(record)) {
+          people.set(email, record);
+        }
+      });
+      return Array.from(people.values()).reverse();
+    }
+
+    const statData = { rsvp: [], registrations: [] };
+    let openStat = '';
+    const accepted = function (record) { return attendanceOf(record) === 'Accepted'; };
+    const needs = function (field, answer) {
+      return function (record) { return accepted(record) && String(record[field] || '').startsWith(answer); };
+    };
+    const STATS = [
+      { key: 'total', group: 'rsvp', label: 'RSVP responses', from: 'rsvp', test: function () { return true; } },
+      { key: 'accepted', group: 'rsvp', label: 'Accepted', from: 'rsvp', test: accepted },
+      { key: 'declined', group: 'rsvp', label: 'Declined', from: 'rsvp', test: function (record) { return !accepted(record); } },
+      { key: 'travel-yes', group: 'logistics', label: 'Need transport', from: 'rsvp', test: needs('travel', 'Yes') },
+      { key: 'travel-no', group: 'logistics', label: 'Do not need transport', from: 'rsvp', test: needs('travel', 'No') },
+      { key: 'stay-yes', group: 'logistics', label: 'Need accommodation', from: 'rsvp', test: needs('accommodation', 'Yes') },
+      { key: 'stay-no', group: 'logistics', label: 'Do not need accommodation', from: 'rsvp', test: needs('accommodation', 'No') },
+      { key: 'registered', group: 'registrations', label: 'People registered', from: 'registrations', test: function () { return true; } },
+      { key: 'pending', group: 'registrations', label: 'Approval pending', from: 'registrations', test: function (record) { return !decisionOf(record); } },
+      { key: 'approved', group: 'registrations', label: 'Approved', from: 'registrations', test: function (record) { return decisionOf(record) === 'Approved'; } },
+      { key: 'rejected', group: 'registrations', label: 'Rejected', from: 'registrations', test: function (record) { return decisionOf(record) === 'Rejected'; } }
+    ];
+
+    function renderStats() {
+      document.querySelectorAll('.stat-grid').forEach(function (grid) { grid.replaceChildren(); });
+      STATS.forEach(function (stat) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'kpi-card stat-card';
+        card.setAttribute('aria-pressed', String(openStat === stat.key));
+        const label = document.createElement('span');
+        label.className = 'kpi-label';
+        label.textContent = stat.label;
+        const value = document.createElement('span');
+        value.className = 'kpi-value';
+        value.textContent = String(statData[stat.from].filter(stat.test).length);
+        card.append(label, value);
+        card.addEventListener('click', function () {
+          openStat = stat.key;
+          renderStats();
+          document.getElementById('stat-title').focus();
+          document.getElementById('stat-list').scrollIntoView({ block: 'start' });
+        });
+        document.querySelector('.stat-grid[data-group="' + stat.group + '"]').appendChild(card);
+      });
+      renderStatList();
+    }
+
+    function renderStatList() {
+      const stat = STATS.find(function (item) { return item.key === openStat; });
+      document.getElementById('stat-list').hidden = !stat;
+      if (!stat) {
+        return;
+      }
+      const registration = stat.from === 'registrations';
+      const people = statData[stat.from].filter(stat.test);
+      document.getElementById('stat-title').textContent = stat.label + ': ' + people.length;
+      const headings = ['Name', 'Email', 'Phone', 'Organisation']
+        .concat(registration ? ['Category', 'Decision'] : ['Attendance', 'Travel', 'Accommodation'])
+        .concat('Response Email');
+      document.getElementById('stat-head').replaceChildren.apply(document.getElementById('stat-head'), headings.map(function (text) {
+        const heading = document.createElement('th');
+        heading.scope = 'col';
+        heading.textContent = text;
+        return heading;
+      }));
+      const tbody = document.getElementById('stat-rows');
+      tbody.replaceChildren();
+      people.forEach(function (record) {
+        const row = document.createElement('tr');
+        [record.fullName, record.email, record.phone, record.org].forEach(function (text) { appendCell(row, text); });
+        if (registration) {
+          appendCell(row, record.category);
+          appendCell(row, decisionControl(record, renderStats));
+        } else {
+          appendCell(row, attendanceOf(record));
+          appendCell(row, record.travel || '—');
+          appendCell(row, record.accommodation || '—');
+        }
+        appendCell(row, record.emailSent || '—');
+        tbody.appendChild(row);
+      });
+      if (!people.length) {
+        const row = document.createElement('tr');
+        const cell = appendCell(row, 'Nobody in this list yet.');
+        cell.className = 'empty-table';
+        cell.colSpan = headings.length;
+        tbody.appendChild(row);
+      }
+    }
+
+    async function loadStats() {
+      const note = document.getElementById('stats-note');
+      note.textContent = 'Loading…';
+      try {
+        const results = await Promise.all(['/api/responses', '/api/registrations'].map(async function (path) {
+          const response = await fetch(path);
+          if (response.status === 401) {
+            window.location.assign('/login');
+          }
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error);
+          }
+          return data;
+        }));
+        canEmail = Boolean(results[0].canEmail);
+        statData.rsvp = onePerEmail(results[0].rows);
+        statData.registrations = onePerEmail(results[1].rows, decisionOf);
+        signedIn(results[0]);
+        note.textContent = 'Click a number to see the people. Repeat submissions from one email address are counted once.';
+        renderStats();
+      } catch (error) {
+        console.error(error);
+        note.textContent = 'Could not load the statistics. Press Refresh to try again.';
+      }
+    }
+
+    function signedIn(data) {
+      document.getElementById('admin-nav-status').textContent = 'Signed in as ' + data.user;
+      document.getElementById('users-nav').hidden = !data.isSuper;
+    }
+
+    function renderUsers(users) {
+      const tbody = document.getElementById('user-rows');
+      tbody.replaceChildren();
+      users.forEach(function (user) {
+        const row = document.createElement('tr');
+        appendCell(row, user.id);
+        appendCell(row, new Date(user.created).toLocaleString('en-IN'));
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'filter-button';
+        button.textContent = 'Remove';
+        button.addEventListener('click', function () {
+          if (window.confirm('Remove the login "' + user.id + '"?')) {
+            userRequest({ id: user.id, remove: true });
+          }
+        });
+        appendCell(row, button);
+        tbody.appendChild(row);
+      });
+      if (!users.length) {
+        const row = document.createElement('tr');
+        const cell = appendCell(row, 'No other users yet.');
+        cell.className = 'empty-table';
+        cell.colSpan = 3;
+        tbody.appendChild(row);
+      }
+    }
+
+    // Without a change, only loads the list.
+    async function userRequest(change) {
+      const status = document.getElementById('user-status');
+      try {
+        const response = await fetch('/api/users', change
+          ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change) }
+          : undefined);
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error);
+        }
+        renderUsers(data.users);
+        if (change) {
+          status.textContent = change.remove ? 'Removed ' + change.id + '.' : 'Saved ' + change.id + '.';
+          document.getElementById('user-form').reset();
+        }
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    }
+
+    document.getElementById('user-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      userRequest({ id: document.getElementById('user-id').value.trim(), password: document.getElementById('user-password').value });
+    });
+
+    document.getElementById('stats-refresh').addEventListener('click', loadStats);
+    loadStats();
 
     navButtons.forEach(function (button) {
       button.addEventListener('click', function () {

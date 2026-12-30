@@ -1,13 +1,15 @@
 // Routes: /rsvp and POST /api/rsvp are public; everything else needs an admin login.
-// Secrets: ADMIN_USERS ("id:password,id2:password2"), SESSION_SECRET, APPS_SCRIPT_URL, APPS_SCRIPT_KEY,
-// MAIL_USERS ("id,id2": the admin IDs allowed to send email).
+// Secrets: ADMIN_USERS ("id:password,id2:password2"), SESSION_SECRET, APPS_SCRIPT_URL, APPS_SCRIPT_KEY.
+// The super admin (ID "admin", or SUPERADMIN_ID) can do everything, including creating other logins.
+// Every other login can see the whole dashboard but only change registration decisions.
 const SESSION_HOURS = 8;
 const COOKIE = 'pvbc_session';
 const FIELDS = ['attendance', 'fullName', 'title', 'org', 'email', 'phone'];
 const COLUMNS = [
   ['id', 'ID'], ['timestamp', 'Timestamp'], ['attendance', 'Attendance'], ['fullName', 'Full Name'],
   ['title', 'Title / Designation'], ['org', 'Organisation / Institution'], ['email', 'Email'],
-  ['phone', 'Phone'], ['source', 'Source'], ['travel', 'Travel'], ['accommodation', 'Accommodation']
+  ['phone', 'Phone'], ['source', 'Source'], ['travel', 'Travel'], ['accommodation', 'Accommodation'],
+  ['emailSent', 'Response Email']
 ];
 
 export default {
@@ -41,12 +43,18 @@ export default {
       return redirect('/login', sessionCookie('', 0));
     }
 
-    const user = await sessionUser(request, env);
+    const user = await sessionUser(request, env, post);
     if (!user) {
       return path.startsWith('/api/') ? json({ error: 'Please sign in again.' }, 401) : redirect('/login');
     }
+    if (path === '/api/users') {
+      return manageUsers(request, env, user);
+    }
     if (path === '/api/email') {
       return post ? sendEmails(request, env, user) : json({ error: 'Method not allowed.' }, 405);
+    }
+    if (path === '/api/approve') {
+      return post ? approveRegistration(request, env) : json({ error: 'Method not allowed.' }, 405);
     }
     if (path === '/api/registrations' || path === '/api/export-registrations') {
       let rows;
@@ -56,7 +64,7 @@ export default {
         console.error(error);
         return json({ error: 'Could not read the registrations.' }, 502);
       }
-      if (path === '/api/registrations') return json({ user, rows, canEmail: canEmail(env, user) });
+      if (path === '/api/registrations') return json({ user, rows, ...rights(env, user) });
       const category = url.searchParams.get('category');
       return csv(rows.filter((row) => !category || row.category === category), REGISTRATION_COLUMNS, 'pvbc-registrations.csv');
     }
@@ -68,7 +76,7 @@ export default {
         console.error(error);
         return json({ error: 'Could not read the master sheet.' }, 502);
       }
-      return path === '/api/export' ? csv(filterRows(rows, url.searchParams)) : json({ user, rows, canEmail: canEmail(env, user) });
+      return path === '/api/export' ? csv(filterRows(rows, url.searchParams)) : json({ user, rows, ...rights(env, user) });
     }
 
     const asset = await env.ASSETS.fetch(request);
@@ -172,13 +180,80 @@ function filterRows(rows, params) {
     && starts(row.travel, params.get('travel')) && starts(row.accommodation, params.get('accommodation')));
 }
 
-function canEmail(env, user) {
-  return (env.MAIL_USERS ?? '').split(',').map((id) => id.trim()).includes(user);
+// Open to every signed-in user.
+async function approveRegistration(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Invalid request.' }, 400);
+  }
+  if (typeof body?.id !== 'string' || !['Approved', 'Rejected', ''].includes(body.decision)) {
+    return json({ error: 'Invalid request.' }, 400);
+  }
+  try {
+    return json(await callSheet(env, { action: 'approve', id: body.id, decision: body.decision }));
+  } catch (error) {
+    console.error(error);
+    return json({ error: 'The decision was not saved. ' + error.message }, 502);
+  }
+}
+
+function isSuperAdmin(env, user) {
+  return user === (env.SUPERADMIN_ID || 'admin') && Boolean(findPassword(env, user));
+}
+
+function rights(env, user) {
+  return { canEmail: isSuperAdmin(env, user), isSuper: isSuperAdmin(env, user) };
+}
+
+async function manageUsers(request, env, user) {
+  if (!isSuperAdmin(env, user)) {
+    return json({ error: 'Only the super admin can manage users.' }, 403);
+  }
+  try {
+    if (request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const id = String(body?.id ?? '').trim();
+      if (!/^[A-Za-z0-9._@-]{3,60}$/.test(id)) {
+        return json({ error: 'The ID needs 3 to 60 letters, numbers, dots, dashes, underscores or @.' }, 400);
+      }
+      if (findPassword(env, id)) {
+        return json({ error: 'That ID is set up in Cloudflare and cannot be changed here.' }, 400);
+      }
+      if (body.remove === true) {
+        await callSheet(env, { action: 'removeUser', id });
+      } else {
+        const password = String(body.password ?? '');
+        if (password.length < 8 || password.length > 100) {
+          return json({ error: 'The password needs at least 8 characters.' }, 400);
+        }
+        await callSheet(env, { action: 'saveUser', id, hash: await userHash(env, id, password) });
+      }
+    }
+    const users = await sheetUsers(env, true);
+    return json({ users: users.map(({ id, created }) => ({ id, created })) });
+  } catch (error) {
+    console.error(error);
+    return json({ error: 'Could not reach the user list. ' + error.message }, 502);
+  }
+}
+
+const userHash = (env, id, password) => sign(env, `user\n${id}\n${password}`);
+
+// Kept for a minute so that each click does not wait for the sheet. Changes are checked afresh.
+let userCache = { at: 0, users: [] };
+
+async function sheetUsers(env, fresh) {
+  if (fresh || Date.now() - userCache.at > 60000) {
+    userCache = { at: Date.now(), users: (await callSheet(env, { action: 'users' })).users };
+  }
+  return userCache.users;
 }
 
 async function sendEmails(request, env, user) {
-  if (!canEmail(env, user)) {
-    return json({ error: 'Your ID is not allowed to send email.' }, 403);
+  if (!isSuperAdmin(env, user)) {
+    return json({ error: 'Only the super admin can send email.' }, 403);
   }
   let body;
   try {
@@ -229,7 +304,9 @@ const REGISTRATION_COLUMNS = [
   ['designation', 'Designation / Programme'], ['department', 'Department / Discipline'], ['overview', 'Overview'],
   ['stage', 'Startup Stage'], ['website', 'Website'],
   ['investorType', 'Investor Type'],
-  ['government', 'Government Representative'], ['expectations', 'Expectations'], ['consent', 'Consent']
+  ['government', 'Government Representative'], ['expectations', 'Expectations'], ['consent', 'Consent'],
+  ['approval', 'Approval'], ['emailSent', 'Response Email'],
+  ['decisionEmail', 'Decision Email']
 ];
 
 function csv(rows, columns = COLUMNS, filename = 'pvbc-rsvp-responses.csv') {
@@ -269,29 +346,41 @@ async function login(request, env) {
   const form = await request.formData();
   const id = String(form.get('id') ?? '').trim();
   const password = String(form.get('password') ?? '');
-  const expected = findPassword(env, id);
-  if (!expected || (await sign(env, password)) !== (await sign(env, expected))) {
+  // Cloudflare logins are checked against the secret, others against the stored hash.
+  let stamp = findPassword(env, id);
+  let ok = Boolean(stamp) && (await sign(env, password)) === (await sign(env, stamp));
+  if (!stamp) {
+    try {
+      stamp = (await sheetUsers(env, true)).find((user) => user.id === id)?.hash ?? '';
+    } catch (error) {
+      console.error(error);
+      return loginPage('Sign-in is unavailable just now. Please try again.', 502);
+    }
+    ok = Boolean(stamp) && (await userHash(env, id, password)) === stamp;
+  }
+  if (!ok) {
     return loginPage('The ID or password is incorrect.', 401);
   }
   const expires = Date.now() + SESSION_HOURS * 3600000;
-  // The password is part of the signature, so changing or removing it ends that user's sessions.
-  const signature = await sign(env, `${id}\n${expires}\n${expected}`);
+  // The password (or its hash) is part of the signature, so changing or removing it ends that user's sessions.
+  const signature = await sign(env, `${id}\n${expires}\n${stamp}`);
   return redirect('/', sessionCookie(`${encodeURIComponent(id)}|${expires}|${signature}`, SESSION_HOURS * 3600));
 }
 
-async function sessionUser(request, env) {
+async function sessionUser(request, env, fresh) {
   const match = (request.headers.get('Cookie') ?? '').match(new RegExp(`(?:^|; )${COOKIE}=([^;]+)`));
   if (!match) return null;
   const [encodedId, expires, signature] = match[1].split('|');
   if (!(Number(expires) > Date.now())) return null;
   let id;
+  let stamp;
   try {
     id = decodeURIComponent(encodedId);
+    stamp = findPassword(env, id) || (await sheetUsers(env, fresh)).find((user) => user.id === id)?.hash;
   } catch {
     return null;
   }
-  const password = findPassword(env, id);
-  return password && signature === (await sign(env, `${id}\n${expires}\n${password}`)) ? id : null;
+  return stamp && signature === (await sign(env, `${id}\n${expires}\n${stamp}`)) ? id : null;
 }
 
 function sessionCookie(value, maxAge) {

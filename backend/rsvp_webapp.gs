@@ -1,8 +1,12 @@
-// Master sheet for all RSVP responses. Deploy this from the Google Sheet:
+// Google Sheet backend: RSVP and Registrations tabs, plus Master_Sheet with every entry. Deploy this from the Google Sheet:
 // 1. Extensions > Apps Script, paste this file.
 // 2. Project Settings > Script Properties: add API_KEY = the APPS_SCRIPT_KEY value in .dev.vars.
 // 3. Deploy > New deployment > Web app; Execute as: Me; Who has access: Anyone.
-const SHEET_NAME = 'Master_Sheet';
+// 4. Set up mail_relay.gs as pa2director, then add Script Properties MAIL_RELAY_URL (its web app URL)
+//    and MAIL_RELAY_KEY (its RELAY_KEY). Without them, mail is sent from this account.
+const SHEET_NAME = 'RSVP';
+const REGISTRATION_SHEET = 'Registrations';
+const MASTER_NAME = 'Master_Sheet';
 const KEYS = ['id', 'timestamp', 'attendance', 'fullName', 'title', 'org', 'email', 'phone', 'source',
   'travel', 'accommodation', 'emailSent'];
 const HEADERS = ['ID', 'Timestamp', 'Attendance', 'Full Name', 'Title / Designation',
@@ -16,43 +20,69 @@ const REGISTRATIONS = [['id', 'ID'], ['timestamp', 'Timestamp'], ['fullName', 'F
   ['overview', 'Overview'], ['stage', 'Startup Stage'], ['website', 'Website'],
   ['investorType', 'Investor Type'],
   ['government', 'Government Representative'], ['expectations', 'Expectations'], ['consent', 'Consent'],
-  ['emailSent', 'Response Email']];
+  ['emailSent', 'Response Email'],
+  ['approval', 'Approval'], ['decisionEmail', 'Decision Email']];
 const REGISTRATION_KEYS = REGISTRATIONS.map(function (column) { return column[0]; });
+// Master_Sheet holds every entry from both forms: [field, column heading].
+const MASTER = [['id', 'ID'], ['timestamp', 'Timestamp'], ['form', 'Form'], ['fullName', 'Full Name'], ['email', 'Email'],
+  ['phone', 'Phone'], ['org', 'Organisation'], ['attendance', 'Attendance'], ['title', 'Title / Designation'],
+  ['travel', 'Travel'], ['accommodation', 'Accommodation']]
+  .concat(REGISTRATIONS.filter(function (column) {
+    return ['id', 'timestamp', 'fullName', 'email', 'phone', 'org', 'emailSent', 'approval', 'decisionEmail'].indexOf(column[0]) === -1;
+  }), [['source', 'Source'], ['emailSent', 'Response Email'], ['approval', 'Approval'], ['decisionEmail', 'Decision Email']]);
+const MASTER_KEYS = MASTER.map(function (column) { return column[0]; });
 const BATCH_SIZE = 40;
 
 // Automatic reply to everyone who submits the form. Edit the wording here, then deploy a new version.
 // {name} and {organisation} are replaced. A blank line (\n\n) starts a new paragraph.
 const EMAILS = {
   Accepted: {
-    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
     status: 'RSVP Confirmed',
     colour: '#047857',
     tint: '#ECFDF5',
-    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).',
+    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).',
     after: 'The detailed programme schedule and arrival instructions will be shared with you closer to the event. For any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   SelfArranged: {
-    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
     status: 'RSVP Confirmed',
     colour: '#047857',
     tint: '#ECFDF5',
-    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).\n\nWe have noted that you will be making your own travel and accommodation arrangements.',
+    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).\n\nWe have noted that you will be making your own travel and accommodation arrangements.',
     after: 'The detailed programme schedule and venue arrival instructions will be shared with you closer to the event. If your travel or accommodation plans change, or for any queries, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   Registered: {
-    subject: 'Registration Received: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    subject: 'Registration Received: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
     status: 'Registration Received',
     colour: '#047857',
     tint: '#ECFDF5',
-    before: 'Dear {name},\n\nThank you for registering for Pre-Vibrant BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE). We have received your details.',
+    before: 'Dear {name},\n\nThank you for registering for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE). We have received your details.',
     after: 'Your registration is awaiting approval. You will receive an email from us soon.\n\nFor any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
+  // Sent when the organisers approve or reject a registration on the dashboard.
+  Approved: {
+    subject: 'Registration Approved: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    status: 'Registration Approved',
+    colour: '#047857',
+    tint: '#ECFDF5',
+    before: 'Dear {name},\n\nWe are pleased to inform you that your registration for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE), has been approved. We look forward to welcoming you at the Gujarat Biotechnology University campus.',
+    after: 'Please keep your Registration ID for reference. The detailed programme schedule and arrival instructions will be shared with you closer to the event.\n\nFor any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
+  },
+  Rejected: {
+    subject: 'Registration Update: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    status: 'Registration Update',
+    colour: '#334155',
+    tint: '#F1F5F9',
+    before: 'Dear {name},\n\nThank you for your interest in Pre-Vibrant BioVenture Connect 2027. After review, we regret to inform you that we are unable to approve your registration for this event.',
+    after: 'We appreciate the time you took to apply and hope to welcome you at a future event.\n\nFor any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
+  },
   Declined: {
-    subject: 'Response Recorded: Pre-Vibrant BioVenture Connect (9–10 January 2027)',
+    subject: 'Response Recorded: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
     status: 'Response Recorded',
     colour: '#334155',
     tint: '#F1F5F9',
-    before: 'Dear {name},\n\nThank you for letting us know. While we regret that you are unable to join us on this occasion for Pre-Vibrant BioVenture Connect, we value your association and look forward to welcoming you at future events. Should your schedule change, or if you would like to nominate a representative from {organisation}, please feel free to reach out to Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.',
+    before: 'Dear {name},\n\nThank you for letting us know. While we regret that you are unable to join us on this occasion for Pre-Vibrant BioVenture Connect 2027, we value your association and look forward to welcoming you at future events. Should your schedule change, or if you would like to nominate a representative from {organisation}, please feel free to reach out to Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.',
     after: ''
   }
 };
@@ -74,12 +104,23 @@ function doPost(e) {
     return reply({ status: 'error', message: 'Unauthorized' });
   }
 
+  setUpSheets(false);
+
   // Email runs outside the lock below, so RSVP submissions are not held up while sending.
   if (payload.action === 'registrations') {
     return reply({ status: 'ok', rows: listRegistrations() });
   }
   if (payload.action === 'register') {
     return reply(saveRegistration(payload.record));
+  }
+  if (payload.action === 'users') {
+    return reply({ status: 'ok', users: listUsers() });
+  }
+  if (payload.action === 'saveUser' || payload.action === 'removeUser') {
+    return reply(changeUser(payload));
+  }
+  if (payload.action === 'approve') {
+    return reply(setApproval(payload.id, payload.decision));
   }
   if (payload.action === 'confirmRegistration') {
     return reply(resendRegistrationEmail(payload.id));
@@ -104,9 +145,9 @@ function doPost(e) {
 
     if (payload.action === 'add') {
       // The leading apostrophe stores input as plain text, never as a formula.
-      sheet.appendRow(KEYS.map(function (key) {
-        return key === 'timestamp' ? new Date() : "'" + (payload.record[key] || '');
-      }));
+      const entry = Object.assign({}, payload.record, { timestamp: new Date(), form: 'RSVP' });
+      sheet.appendRow(rowFor(KEYS, entry));
+      addToMaster(spreadsheet, entry);
       SpreadsheetApp.flush();
       lock.releaseLock();
       sendConfirmation(payload.record);
@@ -128,17 +169,59 @@ function doPost(e) {
   }
 }
 
-// Run this once from the editor to grant the email permission, before deploying.
+// Run this from the editor to grant the permissions and check the mail setup, before deploying.
 function authorizeMail() {
+  // Shows Google's permission screen if any permission is still missing.
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   Logger.log('This account: ' + Session.getEffectiveUser().getEmail());
-  Logger.log('Send-as addresses: ' + GmailApp.getAliases().join(', '));
   try {
-    senderOptions();
-    Logger.log('Ready: emails will be sent from ' + SENDER);
+    if (relay()) {
+      const check = callRelay({ action: 'check' });
+      Logger.log('Ready: emails go through the relay, from ' + check.sender + '. Left today: ' + check.left);
+    } else {
+      senderOptions();
+      Logger.log('Ready: emails will be sent from this account as ' + SENDER);
+    }
   } catch (error) {
     Logger.log('NOT ready: ' + error.message);
   }
-  Logger.log('Emails left today: ' + MailApp.getRemainingDailyQuota());
+}
+
+// The relay's address and key, or null if it has not been set up.
+function relay() {
+  const properties = PropertiesService.getScriptProperties();
+  const url = properties.getProperty('MAIL_RELAY_URL');
+  return url ? { url: url.trim(), key: String(properties.getProperty('MAIL_RELAY_KEY')).trim() } : null;
+}
+
+function callRelay(data) {
+  const target = relay();
+  const response = UrlFetchApp.fetch(target.url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(Object.assign({ key: target.key }, data)),
+    muteHttpExceptions: true
+  });
+  let result;
+  try {
+    result = JSON.parse(response.getContentText());
+  } catch (error) {
+    throw new Error('Mail relay did not answer. Check MAIL_RELAY_URL and that its access is "Anyone".');
+  }
+  if (result.status !== 'ok') throw new Error('Mail relay: ' + result.message);
+  return result;
+}
+
+// Every email goes through here.
+function sendMail(to, subject, text, html) {
+  const name = PropertiesService.getScriptProperties().getProperty('SENDER_NAME') || 'BioVenture Connect';
+  if (relay()) {
+    callRelay({ to: to, subject: subject, text: text, html: html, name: name });
+    return;
+  }
+  const options = senderOptions();
+  options.htmlBody = html;
+  GmailApp.sendEmail(to, subject, text, options);
 }
 
 // The response is already saved, so a mail problem must never make the submission fail.
@@ -172,39 +255,44 @@ function sendRegistrationEmail(record) {
     // The form is public: at most one of these per address in 6 hours.
     const cache = CacheService.getScriptCache();
     if (cache.get('registered:' + email)) {
-      markEmail('Registrations', REGISTRATION_KEYS, record.id, 'No: already emailed in the last 6 hours');
+      markEmail(REGISTRATION_SHEET, REGISTRATION_KEYS, record.id, 'No: already emailed in the last 6 hours');
       return;
     }
     deliverRegistrationEmail(record);
     cache.put('registered:' + email, '1', 21600);
   } catch (error) {
     console.error('Registration email failed: ' + error);
-    markEmail('Registrations', REGISTRATION_KEYS, record.id, 'No: ' + (error.message || error));
+    markEmail(REGISTRATION_SHEET, REGISTRATION_KEYS, record.id, 'No: ' + (error.message || error));
   }
 }
 
-function deliverRegistrationEmail(record) {
+function deliverRegistrationEmail(record, group) {
+  group = group || 'Registered';
   const email = String(record.email).trim().toLowerCase();
-  const template = EMAILS.Registered;
+  const template = EMAILS[group];
   const before = template.before.split('{name}').join(safe(record.fullName, 'Participant'));
   const rows = EVENT_DETAILS.concat([['Category', record.category], ['Registration ID', record.id]]);
-  const options = senderOptions();
-  options.htmlBody = emailHtml('Registered', before, template.after, '', rows);
-  GmailApp.sendEmail(email, template.subject, [before,
+  sendMail(email, template.subject, [before,
     rows.map(function (row) { return row.join(': '); }).join('\n'),
-    template.after, SIGN_OFF, REPLY_FOOTER].join('\n\n'), options);
-  markEmail('Registrations', REGISTRATION_KEYS, record.id, sentNow());
+    template.after, SIGN_OFF, REPLY_FOOTER].join('\n\n'),
+    emailHtml(group, before, template.after, '', rows));
+  if (group === 'Registered') markEmail(REGISTRATION_SHEET, REGISTRATION_KEYS, record.id, sentNow());
   return email;
 }
 
-// The button on the dashboard's Register view: sends that participant's email again.
+// The button on the dashboard's Register view: sends the email that matches the current status again.
 function resendRegistrationEmail(id) {
-  const record = listRegistrations().filter(function (row) { return String(row.id) === String(id); })[0];
+  const record = findRegistration(id);
   if (!record) return { status: 'error', message: 'That registration was not found.' };
+  const group = decisionOf(record);
   try {
+    if (group) {
+      const result = sendDecision(record, group);
+      return result.indexOf('Yes') === 0 ? { status: 'ok', sentTo: record.email } : { status: 'error', message: result };
+    }
     return { status: 'ok', sentTo: deliverRegistrationEmail(record) };
   } catch (error) {
-    markEmail('Registrations', REGISTRATION_KEYS, id, 'No: ' + (error.message || error));
+    markEmail(REGISTRATION_SHEET, REGISTRATION_KEYS, id, 'No: ' + (error.message || error));
     return { status: 'error', message: String(error.message || error) };
   }
 }
@@ -224,9 +312,7 @@ function deliverConfirmation(record) {
   const body = [before, eventRows(record.id).map(function (row) { return row.join(': '); }).join('\n'),
     after, SIGN_OFF, REPLY_FOOTER].filter(String).join('\n\n');
 
-  const options = senderOptions();
-  options.htmlBody = emailHtml(group, before, after, record.id);
-  GmailApp.sendEmail(email, template.subject, body, options);
+  sendMail(email, template.subject, body, emailHtml(group, before, after, record.id));
   markEmail(SHEET_NAME, KEYS, record.id, sentNow());
   return email;
 }
@@ -294,7 +380,7 @@ function emailHtml(group, before, after, id, details) {
     '</td></tr></table></div>';
 }
 
-// Fails unless this account is SENDER, or has it under Gmail "Send mail as".
+// Used without the relay. Fails unless this account is SENDER, or has it under Gmail "Send mail as".
 function senderOptions() {
   const account = Session.getEffectiveUser().getEmail().toLowerCase();
   const options = { name: PropertiesService.getScriptProperties().getProperty('SENDER_NAME') || 'BioVenture Connect' };
@@ -307,16 +393,21 @@ function senderOptions() {
 }
 
 function sendEmails(payload) {
-  let options;
+  let left;
   try {
-    options = senderOptions();
+    if (relay()) {
+      left = callRelay({ action: 'check' }).left;
+    } else {
+      senderOptions();
+      left = MailApp.getRemainingDailyQuota();
+    }
   } catch (error) {
     return { status: 'error', message: error.message };
   }
   const send = function (to, fullName, id) {
     const text = payload.message.split('{name}').join(fullName);
-    GmailApp.sendEmail(to, payload.subject, text + (id ? '\n\nConfirmation ID: ' + id : '') + '\n\n' + SIGN_OFF,
-      Object.assign({ htmlBody: emailHtml(payload.group, text, '', id) }, options));
+    sendMail(to, payload.subject, text + (id ? '\n\nConfirmation ID: ' + id : '') + '\n\n' + SIGN_OFF,
+      emailHtml(payload.group, text, '', id));
   };
 
   if (payload.test) {
@@ -357,7 +448,7 @@ function sendEmails(payload) {
       return String(latest[email][KEYS.indexOf('attendance')]).indexOf(prefix) === 0 && !done[email];
     });
 
-    const batch = pending.slice(0, Math.min(BATCH_SIZE, MailApp.getRemainingDailyQuota()));
+    const batch = pending.slice(0, Math.min(BATCH_SIZE, left));
     const failed = [];
     let sent = 0;
     batch.forEach(function (email) {
@@ -375,12 +466,98 @@ function sendEmails(payload) {
   }
 }
 
+// Dashboard logins that the super admin creates on the Users page. Only a scrambled form of each
+// password is stored: [ID, password hash, created].
+function listUsers() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Users');
+  return (sheet ? sheet.getDataRange().getValues().slice(1) : []).map(function (row) {
+    return { id: String(row[0]), hash: String(row[1]), created: row[2] };
+  });
+}
+
+// Creates a login, replaces its password, or removes it.
+function changeUser(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = headed(SpreadsheetApp.getActiveSpreadsheet(), 'Users', ['ID', 'Password hash', 'Created']);
+    const rows = sheet.getDataRange().getValues();
+    for (let index = rows.length - 1; index > 0; index--) {
+      if (String(rows[index][0]) === String(payload.id)) sheet.deleteRow(index + 1);
+    }
+    if (payload.action === 'saveUser') sheet.appendRow(["'" + payload.id, "'" + payload.hash, new Date()]);
+    return { status: 'ok' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function listRegistrations() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Registrations');
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REGISTRATION_SHEET);
   return (sheet ? sheet.getDataRange().getValues().slice(1) : []).map(function (values) {
     const row = {};
     REGISTRATIONS.forEach(function (column, index) { row[column[0]] = values[index]; });
     return row;
+  });
+}
+
+// The dashboard's decision dropdown: saves Approved, Rejected or pending, and emails the applicant
+// when the decision changes to Approved or Rejected.
+function setApproval(id, decision) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let record, value, changed;
+  try {
+    record = findRegistration(id);
+    if (!record) return { status: 'error', message: 'That registration was not found.' };
+    changed = decisionOf(record) !== decision;
+    value = !changed ? record.approval : decision
+      ? decision + ': ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, HH:mm') : '';
+    setRegistrationCell(id, 'approval', value);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  // Repeating a decision, for example from an old page, does not email twice.
+  const sent = String(record.decisionEmail || '');
+  const alreadySent = !changed && sent.indexOf('Yes (' + decision) === 0;
+  return { status: 'ok', approval: value, decisionEmail: decision && !alreadySent ? sendDecision(record, decision) : sent };
+}
+
+function findRegistration(id) {
+  return listRegistrations().filter(function (row) { return String(row.id) === String(id); })[0];
+}
+
+function decisionOf(record) {
+  const value = String(record.approval || '');
+  return value.indexOf('Approved') === 0 ? 'Approved' : value.indexOf('Rejected') === 0 ? 'Rejected' : '';
+}
+
+// Returns what is written in the "Decision Email" column. The decision stays saved if mail fails.
+function sendDecision(record, decision) {
+  let result;
+  try {
+    deliverRegistrationEmail(record, decision);
+    result = 'Yes (' + decision + '): ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, HH:mm');
+  } catch (error) {
+    result = 'No (' + decision + '): ' + (error.message || error);
+  }
+  setRegistrationCell(record.id, 'decisionEmail', result);
+  return result;
+}
+
+// Writes one field of a registration, on the Registrations tab and on Master_Sheet.
+function setRegistrationCell(id, key, value) {
+  [[REGISTRATION_SHEET, REGISTRATIONS], [MASTER_NAME, MASTER]].forEach(function (tab) {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab[0]);
+    const rows = sheet ? sheet.getDataRange().getValues() : [];
+    const column = tab[1].map(function (item) { return item[0]; }).indexOf(key);
+    for (let index = 1; index < rows.length; index++) {
+      if (String(rows[index][0]) === String(id)) {
+        sheet.getRange(1, column + 1).setValue(tab[1][column][1]);
+        sheet.getRange(index + 1, column + 1).setValue(value);
+      }
+    }
   });
 }
 
@@ -389,16 +566,15 @@ function saveRegistration(record) {
   lock.waitLock(20000);
   try {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = spreadsheet.getSheetByName('Registrations') || spreadsheet.insertSheet('Registrations');
+    const sheet = spreadsheet.getSheetByName(REGISTRATION_SHEET) || spreadsheet.insertSheet(REGISTRATION_SHEET);
     if (sheet.getLastColumn() < REGISTRATIONS.length) {
       sheet.getRange(1, 1, 1, REGISTRATIONS.length)
         .setValues([REGISTRATIONS.map(function (column) { return column[1]; })]);
       sheet.setFrozenRows(1);
     }
-    // The leading apostrophe stores input as plain text, never as a formula.
-    sheet.appendRow(REGISTRATIONS.map(function (column) {
-      return column[0] === 'timestamp' ? new Date() : "'" + (record[column[0]] || '');
-    }));
+    const entry = Object.assign({}, record, { timestamp: new Date(), form: 'Registration' });
+    sheet.appendRow(rowFor(REGISTRATION_KEYS, entry));
+    addToMaster(spreadsheet, entry);
     SpreadsheetApp.flush();
     lock.releaseLock();
     sendRegistrationEmail(record);
@@ -408,13 +584,86 @@ function saveRegistration(record) {
   }
 }
 
+// The leading apostrophe stores input as plain text, never as a formula.
+function rowFor(keys, record) {
+  return keys.map(function (key) {
+    const value = record[key];
+    if (key === 'timestamp') return value || new Date();
+    return "'" + (value || '');
+  });
+}
+
+function headed(spreadsheet, name, headings) {
+  const sheet = spreadsheet.getSheetByName(name) || spreadsheet.insertSheet(name);
+  if (sheet.getLastColumn() < headings.length) {
+    sheet.getRange(1, 1, 1, headings.length).setValues([headings]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function addToMaster(spreadsheet, entry) {
+  headed(spreadsheet, MASTER_NAME, MASTER.map(function (column) { return column[1]; }))
+    .appendRow(rowFor(MASTER_KEYS, entry));
+}
+
+// Run from the editor to rewrite Master_Sheet, for example after deleting test rows from the tabs.
+function rebuildMaster() {
+  setUpSheets(true);
+}
+
+// Master_Sheet used to hold only RSVPs. That tab is renamed to RSVP, so no response is lost,
+// and a new Master_Sheet is filled from the RSVP and Registrations tabs.
+function setUpSheets(rebuild) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    let master = spreadsheet.getSheetByName(MASTER_NAME);
+    if (master && master.getLastColumn() >= 3 && master.getRange(1, 3).getValue() === 'Attendance') {
+      const existing = spreadsheet.getSheetByName(SHEET_NAME);
+      if (existing && existing.getLastRow() < 2) spreadsheet.deleteSheet(existing);
+      master.setName(spreadsheet.getSheetByName(SHEET_NAME) ? 'Master_Sheet_backup' : SHEET_NAME);
+      master = null;
+    }
+    if (master && !rebuild) return;
+
+    const entries = [];
+    [[SHEET_NAME, KEYS, 'RSVP'], [REGISTRATION_SHEET, REGISTRATION_KEYS, 'Registration']].forEach(function (tab) {
+      const sheet = spreadsheet.getSheetByName(tab[0]);
+      (sheet ? sheet.getDataRange().getValues().slice(1) : []).forEach(function (values) {
+        const entry = { form: tab[2] };
+        tab[1].forEach(function (key, index) { entry[key] = values[index]; });
+        if (entry.id) entries.push(entry);
+      });
+    });
+    entries.sort(function (x, y) { return new Date(x.timestamp) - new Date(y.timestamp); });
+
+    if (master) master.clearContents();
+    master = headed(spreadsheet, MASTER_NAME, MASTER.map(function (column) { return column[1]; }));
+    if (entries.length) {
+      master.getRange(2, 1, entries.length, MASTER_KEYS.length)
+        .setValues(entries.map(function (entry) { return rowFor(MASTER_KEYS, entry); }));
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function sentNow() {
   return 'Yes: ' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd MMM yyyy, HH:mm');
 }
 
-// Writes the result in the "Response Email" column of the person's row. A later failure never
-// replaces an earlier "Yes", and a problem here never stops a submission or an email.
+// Writes the result in the "Response Email" column of the person's row, on the form's own tab and
+// on Master_Sheet.
 function markEmail(sheetName, keys, id, result) {
+  markRow(sheetName, keys, id, result);
+  markRow(MASTER_NAME, MASTER_KEYS, id, result);
+}
+
+// A later failure never replaces an earlier "Yes", and a problem here never stops a submission or an email.
+function markRow(sheetName, keys, id, result) {
   try {
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
     const rows = sheet.getDataRange().getValues();
