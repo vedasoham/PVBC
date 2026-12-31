@@ -1,7 +1,7 @@
 // Routes: /rsvp and POST /api/rsvp are public; everything else needs an admin login.
 // Secrets: ADMIN_USERS ("id:password,id2:password2"), SESSION_SECRET, APPS_SCRIPT_URL, APPS_SCRIPT_KEY.
 // The super admin (ID "admin", or SUPERADMIN_ID) can do everything, including creating other logins.
-// Every other login can see the whole dashboard but only change registration decisions.
+// Every other login sees and does only what the super admin ticks on the Users page.
 const SESSION_HOURS = 8;
 const COOKIE = 'pvbc_session';
 const FIELDS = ['attendance', 'fullName', 'title', 'org', 'email', 'phone'];
@@ -47,6 +47,22 @@ export default {
     if (!user) {
       return path.startsWith('/api/') ? json({ error: 'Please sign in again.' }, 401) : redirect('/login');
     }
+    let access;
+    if (path.startsWith('/api/')) {
+      try {
+        access = await rights(env, user, post);
+      } catch (error) {
+        console.error(error);
+        return json({ error: 'Could not check your access. Please try again.' }, 502);
+      }
+      const needed = NEEDS[path];
+      if (needed && !needed.every((permission) => access.can.includes(permission))) {
+        return json({ error: 'Your login does not have access to this. Ask the super admin.' }, 403);
+      }
+    }
+    if (path === '/api/me') {
+      return json({ user, ...access });
+    }
     if (path === '/api/users') {
       return manageUsers(request, env, user);
     }
@@ -64,7 +80,7 @@ export default {
         console.error(error);
         return json({ error: 'Could not read the registrations.' }, 502);
       }
-      if (path === '/api/registrations') return json({ user, rows, ...rights(env, user) });
+      if (path === '/api/registrations') return json({ user, rows, ...access });
       const category = url.searchParams.get('category');
       return csv(rows.filter((row) => !category || row.category === category), REGISTRATION_COLUMNS, 'pvbc-registrations.csv');
     }
@@ -76,7 +92,7 @@ export default {
         console.error(error);
         return json({ error: 'Could not read the master sheet.' }, 502);
       }
-      return path === '/api/export' ? csv(filterRows(rows, url.searchParams)) : json({ user, rows, ...rights(env, user) });
+      return path === '/api/export' ? csv(filterRows(rows, url.searchParams)) : json({ user, rows, ...access });
     }
 
     const asset = await env.ASSETS.fetch(request);
@@ -180,7 +196,7 @@ function filterRows(rows, params) {
     && starts(row.travel, params.get('travel')) && starts(row.accommodation, params.get('accommodation')));
 }
 
-// Open to every signed-in user.
+// Needs the "approve" permission.
 async function approveRegistration(request, env) {
   let body;
   try {
@@ -203,8 +219,29 @@ function isSuperAdmin(env, user) {
   return user === (env.SUPERADMIN_ID || 'admin') && Boolean(findPassword(env, user));
 }
 
-function rights(env, user) {
-  return { canEmail: isSuperAdmin(env, user), isSuper: isSuperAdmin(env, user) };
+// What the super admin can allow each user. The super admin has all of them.
+const PERMISSIONS = ['rsvp', 'registrations', 'approve', 'download'];
+const NEEDS = {
+  '/api/responses': ['rsvp'],
+  '/api/export': ['rsvp', 'download'],
+  '/api/registrations': ['registrations'],
+  '/api/export-registrations': ['registrations', 'download'],
+  '/api/approve': ['registrations', 'approve']
+};
+
+// A login with nothing ticked, including any other Cloudflare login, can see no data.
+async function rights(env, user, fresh) {
+  if (isSuperAdmin(env, user)) {
+    return { isSuper: true, canEmail: true, can: PERMISSIONS };
+  }
+  const entry = findPassword(env, user) ? null : (await sheetUsers(env, fresh)).find((item) => item.id === user);
+  return { isSuper: false, canEmail: false, can: cleanPermissions(String(entry?.permissions ?? '').split(',')) };
+}
+
+function cleanPermissions(list) {
+  const chosen = Array.isArray(list) ? list : [];
+  // Deciding on a registration means seeing it.
+  return PERMISSIONS.filter((item) => chosen.includes(item) || (item === 'registrations' && chosen.includes('approve')));
 }
 
 async function manageUsers(request, env, user) {
@@ -223,16 +260,24 @@ async function manageUsers(request, env, user) {
       }
       if (body.remove === true) {
         await callSheet(env, { action: 'removeUser', id });
+      } else if (body.password === undefined) {
+        await callSheet(env, { action: 'setAccess', id, permissions: cleanPermissions(body.permissions).join(',') });
       } else {
         const password = String(body.password ?? '');
         if (password.length < 8 || password.length > 100) {
           return json({ error: 'The password needs at least 8 characters.' }, 400);
         }
-        await callSheet(env, { action: 'saveUser', id, hash: await userHash(env, id, password) });
+        await callSheet(env, {
+          action: 'saveUser', id, hash: await userHash(env, id, password),
+          permissions: cleanPermissions(body.permissions).join(',')
+        });
       }
     }
     const users = await sheetUsers(env, true);
-    return json({ users: users.map(({ id, created }) => ({ id, created })) });
+    if (users.some((item) => item.permissions === undefined)) {
+      return json({ error: 'Publish the latest Apps Script (New version) before setting access.' }, 502);
+    }
+    return json({ users: users.map(({ id, created, permissions }) => ({ id, created, permissions: permissions.split(',').filter(Boolean) })) });
   } catch (error) {
     console.error(error);
     return json({ error: 'Could not reach the user list. ' + error.message }, 502);

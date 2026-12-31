@@ -116,7 +116,7 @@ function doPost(e) {
   if (payload.action === 'users') {
     return reply({ status: 'ok', users: listUsers() });
   }
-  if (payload.action === 'saveUser' || payload.action === 'removeUser') {
+  if (['saveUser', 'removeUser', 'setAccess'].indexOf(payload.action) !== -1) {
     return reply(changeUser(payload));
   }
   if (payload.action === 'approve') {
@@ -467,25 +467,35 @@ function sendEmails(payload) {
 }
 
 // Dashboard logins that the super admin creates on the Users page. Only a scrambled form of each
-// password is stored: [ID, password hash, created].
+// password is stored: [ID, password hash, created, access]. "access" lists what that login may see or do.
 function listUsers() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Users');
   return (sheet ? sheet.getDataRange().getValues().slice(1) : []).map(function (row) {
-    return { id: String(row[0]), hash: String(row[1]), created: row[2] };
+    return { id: String(row[0]), hash: String(row[1]), created: row[2], permissions: String(row[3] || '') };
   });
 }
 
-// Creates a login, replaces its password, or removes it.
+// Creates a login, replaces its password, changes its access, or removes it.
 function changeUser(payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const sheet = headed(SpreadsheetApp.getActiveSpreadsheet(), 'Users', ['ID', 'Password hash', 'Created']);
+    const sheet = headed(SpreadsheetApp.getActiveSpreadsheet(), 'Users', ['ID', 'Password hash', 'Created', 'Access']);
+    sheet.getRange(1, 4).setValue('Access');
     const rows = sheet.getDataRange().getValues();
+    if (payload.action === 'setAccess') {
+      for (let index = 1; index < rows.length; index++) {
+        if (String(rows[index][0]) === String(payload.id)) {
+          sheet.getRange(index + 1, 4).setValue("'" + payload.permissions);
+          return { status: 'ok' };
+        }
+      }
+      return { status: 'error', message: 'That user was not found.' };
+    }
     for (let index = rows.length - 1; index > 0; index--) {
       if (String(rows[index][0]) === String(payload.id)) sheet.deleteRow(index + 1);
     }
-    if (payload.action === 'saveUser') sheet.appendRow(["'" + payload.id, "'" + payload.hash, new Date()]);
+    if (payload.action === 'saveUser') sheet.appendRow(["'" + payload.id, "'" + payload.hash, new Date(), "'" + (payload.permissions || '')]);
     return { status: 'ok' };
   } finally {
     lock.releaseLock();
@@ -615,6 +625,9 @@ function rebuildMaster() {
 // Master_Sheet used to hold only RSVPs. That tab is renamed to RSVP, so no response is lost,
 // and a new Master_Sheet is filled from the RSVP and Registrations tabs.
 function setUpSheets(rebuild) {
+  // Nothing to set up on an ordinary request, so it does not have to wait for the lock.
+  const current = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MASTER_NAME);
+  if (!rebuild && current && current.getRange(1, 3).getValue() !== 'Attendance') return;
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {

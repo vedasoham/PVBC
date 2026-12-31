@@ -72,6 +72,10 @@
       padding: 0;
     }
 
+    [hidden] { display: none !important; }
+    .access-boxes { display: flex; flex-wrap: wrap; gap: 8px 18px; border: 0; margin: 0; padding: 0; }
+    .email-form .access-boxes label, .access-boxes label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
+    .email-form .access-boxes input, .access-boxes input { width: auto; }
     .view[hidden] {
       display: none;
     }
@@ -997,12 +1001,16 @@
           <button id="stats-refresh" class="filter-button" type="button">Refresh</button>
         </div>
         <p id="stats-note" class="stats-note" role="status">Loading…</p>
-        <h2>RSVP</h2>
-        <div class="stat-grid" data-group="rsvp"></div>
-        <h2>Travel and accommodation (people who accepted)</h2>
-        <div class="stat-grid" data-group="logistics"></div>
-        <h2>Registrations</h2>
-        <div class="stat-grid" data-group="registrations"></div>
+        <div data-needs="rsvp" hidden>
+          <h2>RSVP</h2>
+          <div class="stat-grid" data-group="rsvp"></div>
+          <h2>Travel and accommodation (people who accepted)</h2>
+          <div class="stat-grid" data-group="logistics"></div>
+        </div>
+        <div data-needs="registrations" hidden>
+          <h2>Registrations</h2>
+          <div class="stat-grid" data-group="registrations"></div>
+        </div>
         <div id="stat-list" class="panel dashboard-panel" hidden>
           <div class="table-toolbar"><h2 id="stat-title" tabindex="-1"></h2></div>
           <div class="table-scroll">
@@ -1025,7 +1033,7 @@
         </div>
         <div class="filters">
           <button id="refresh" class="filter-button" type="button">Refresh</button>
-          <a id="download-csv" class="primary-button" href="/api/export" download>Download CSV</a>
+          <a id="download-csv" data-needs="download" hidden class="primary-button" href="/api/export" download>Download CSV</a>
         </div>
       </header>
 
@@ -1095,7 +1103,7 @@
         </div>
         <div class="filters">
           <button id="reg-refresh" class="filter-button" type="button">Refresh</button>
-          <a id="reg-csv" class="primary-button" href="/api/export-registrations" download>Download CSV</a>
+          <a id="reg-csv" data-needs="download" hidden class="primary-button" href="/api/export-registrations" download>Download CSV</a>
         </div>
       </header>
 
@@ -1133,7 +1141,7 @@
         <div class="section-heading" style="margin: 0">
           <div>
             <h1 id="users-title">Users</h1>
-            <p>People you give a login can see the whole dashboard. They can only change registration decisions.</p>
+            <p>Each login sees and does only what you tick. Sending email and managing users stay with you.</p>
           </div>
         </div>
       </header>
@@ -1141,12 +1149,13 @@
         <form id="user-form" class="email-form">
           <label>ID<input id="user-id" type="text" minlength="3" maxlength="60" autocomplete="off" required></label>
           <label>Password (at least 8 characters)<input id="user-password" type="password" minlength="8" maxlength="100" autocomplete="new-password" required></label>
+          <fieldset id="user-access" class="access-boxes"><legend>Access</legend></fieldset>
           <div class="filters"><button class="primary-button" type="submit">Save user</button></div>
-          <p id="user-status" role="status" aria-live="polite">Saving an existing ID replaces its password.</p>
+          <p id="user-status" role="status" aria-live="polite">Saving an existing ID replaces its password and access.</p>
         </form>
         <div class="table-scroll">
           <table>
-            <thead><tr><th scope="col">ID</th><th scope="col">Created</th><th scope="col">Remove</th></tr></thead>
+            <thead><tr><th scope="col">ID</th><th scope="col">Access</th><th scope="col">Created</th><th scope="col">Remove</th></tr></thead>
             <tbody id="user-rows"></tbody>
           </table>
         </div>
@@ -1163,10 +1172,10 @@
       <button class="nav-button" type="button" data-view="home" aria-current="page">
         <span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Home</span>
       </button>
-      <button class="nav-button" type="button" data-view="dashboard">
+      <button class="nav-button" type="button" data-view="dashboard" data-needs="rsvp" hidden>
         <span class="nav-icon" aria-hidden="true">✉</span><span class="nav-label">RSVP</span>
       </button>
-      <button class="nav-button" type="button" data-view="registrations">
+      <button class="nav-button" type="button" data-view="registrations" data-needs="registrations" hidden>
         <span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">Register</span>
       </button>
       <button id="users-nav" class="nav-button" type="button" data-view="users" hidden>
@@ -1184,6 +1193,7 @@
     const EVENT_START = new Date('2027-01-09T09:00:00+05:30');
 
     let canEmail = false;
+    let can = [];
     const filters = { attendance: '', travel: '', accommodation: '' };
     let responses = [];
 
@@ -1508,7 +1518,11 @@
       const box = document.createElement('div');
       box.className = 'decision';
       const current = decisionOf(record);
-      {
+      if (!can.includes('approve')) {
+        const state = document.createElement('span');
+        state.textContent = current || 'Pending';
+        box.appendChild(state);
+      } else {
         const select = document.createElement('select');
         select.setAttribute('aria-label', 'Decision for ' + record.fullName);
         [['', 'Keep pending'], ['Approved', 'Approve'], ['Rejected', 'Reject']].forEach(function (choice) {
@@ -1662,8 +1676,21 @@
       const note = document.getElementById('stats-note');
       note.textContent = 'Loading…';
       try {
-        const results = await Promise.all(['/api/responses', '/api/registrations'].map(async function (path) {
-          const response = await fetch(path);
+        const me = await fetch('/api/me');
+        if (me.status === 401) {
+          window.location.assign('/login');
+          return;
+        }
+        const account = await me.json();
+        if (!me.ok) {
+          throw new Error(account.error);
+        }
+        signedIn(account);
+        const results = await Promise.all([['rsvp', '/api/responses'], ['registrations', '/api/registrations']].map(async function (source) {
+          if (!can.includes(source[0])) {
+            return { rows: [] };
+          }
+          const response = await fetch(source[1]);
           if (response.status === 401) {
             window.location.assign('/login');
           }
@@ -1673,11 +1700,11 @@
           }
           return data;
         }));
-        canEmail = Boolean(results[0].canEmail);
         statData.rsvp = onePerEmail(results[0].rows);
         statData.registrations = onePerEmail(results[1].rows, decisionOf);
-        signedIn(results[0]);
-        note.textContent = 'Click a number to see the people. Repeat submissions from one email address are counted once.';
+        note.textContent = can.includes('rsvp') || can.includes('registrations')
+          ? 'Click a number to see the people. Repeat submissions from one email address are counted once.'
+          : 'Your login has no access to any data yet. Ask the super admin.';
         renderStats();
       } catch (error) {
         console.error(error);
@@ -1685,9 +1712,34 @@
       }
     }
 
+    // Only hides what the server would refuse anyway.
     function signedIn(data) {
+      can = data.can;
+      canEmail = Boolean(data.canEmail);
       document.getElementById('admin-nav-status').textContent = 'Signed in as ' + data.user;
       document.getElementById('users-nav').hidden = !data.isSuper;
+      document.querySelectorAll('[data-needs]').forEach(function (element) {
+        element.hidden = !can.includes(element.dataset.needs);
+      });
+    }
+
+    const ACCESS = [['rsvp', 'View RSVP responses'], ['registrations', 'View registrations'],
+      ['approve', 'Approve / reject registrations'], ['download', 'Download CSV']];
+
+    function accessBoxes(container, chosen) {
+      ACCESS.forEach(function (item) {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = item[0];
+        box.checked = chosen.includes(item[0]);
+        label.append(box, document.createTextNode(item[1]));
+        container.appendChild(label);
+      });
+    }
+
+    function ticked(container) {
+      return Array.from(container.querySelectorAll('input:checked'), function (box) { return box.value; });
     }
 
     function renderUsers(users) {
@@ -1696,6 +1748,18 @@
       users.forEach(function (user) {
         const row = document.createElement('tr');
         appendCell(row, user.id);
+        const boxes = document.createElement('div');
+        boxes.className = 'access-boxes';
+        accessBoxes(boxes, user.permissions);
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'filter-button';
+        save.textContent = 'Save access';
+        save.addEventListener('click', function () {
+          userRequest({ id: user.id, permissions: ticked(boxes) });
+        });
+        boxes.appendChild(save);
+        appendCell(row, boxes);
         appendCell(row, new Date(user.created).toLocaleString('en-IN'));
         const button = document.createElement('button');
         button.type = 'button';
@@ -1713,7 +1777,7 @@
         const row = document.createElement('tr');
         const cell = appendCell(row, 'No other users yet.');
         cell.className = 'empty-table';
-        cell.colSpan = 3;
+        cell.colSpan = 4;
         tbody.appendChild(row);
       }
     }
@@ -1732,7 +1796,9 @@
         renderUsers(data.users);
         if (change) {
           status.textContent = change.remove ? 'Removed ' + change.id + '.' : 'Saved ' + change.id + '.';
-          document.getElementById('user-form').reset();
+          if (change.password) {
+            document.getElementById('user-form').reset();
+          }
         }
       } catch (error) {
         status.textContent = error.message;
@@ -1741,8 +1807,13 @@
 
     document.getElementById('user-form').addEventListener('submit', function (event) {
       event.preventDefault();
-      userRequest({ id: document.getElementById('user-id').value.trim(), password: document.getElementById('user-password').value });
+      userRequest({
+        id: document.getElementById('user-id').value.trim(),
+        password: document.getElementById('user-password').value,
+        permissions: ticked(document.getElementById('user-access'))
+      });
     });
+    accessBoxes(document.getElementById('user-access'), []);
 
     document.getElementById('stats-refresh').addEventListener('click', loadStats);
     loadStats();
