@@ -1455,27 +1455,69 @@
       });
     }
 
-    async function loadRegistrations() {
-      registrationMessage('Loading…');
+    // The last answer for each list is kept while the page is open, so it can be shown at once
+    // and updated in the background.
+    const kept = {};
+    const waiting = {};
+    let decisions = 0;
+
+    function fetchData(path) {
+      if (!waiting[path]) {
+        const before = decisions;
+        waiting[path] = fetch(path).then(async function (response) {
+          if (response.status === 401) {
+            window.location.assign('/login');
+          }
+          const data = await response.json();
+          if (!response.ok) {
+            delete kept[path];
+            throw new Error(data.error);
+          }
+          // An answer asked for before a decision was saved may not include it.
+          const outdated = before !== decisions;
+          if (!kept[path] || (!outdated && JSON.stringify(kept[path]) !== JSON.stringify(data))) {
+            kept[path] = data;
+          }
+          return kept[path];
+        }).finally(function () {
+          delete waiting[path];
+        });
+      }
+      return waiting[path];
+    }
+
+    async function showLatest(path, button, show, fail) {
+      const old = kept[path];
+      if (old) {
+        show(old);
+      }
+      button.textContent = 'Updating…';
       try {
-        const response = await fetch('/api/registrations');
-        if (response.status === 401) {
-          window.location.assign('/login');
-          return;
+        const data = await fetchData(path);
+        // Redraw only if something changed, so an open list or dropdown is left alone.
+        if (data !== old) {
+          show(data);
         }
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error);
-        }
-        registrations = data.rows;
-        canEmail = Boolean(data.canEmail);
-        document.getElementById('reg-email-column').hidden = !canEmail;
-        signedIn(data);
-        renderRegistrations();
+        button.textContent = 'Refresh';
       } catch (error) {
         console.error(error);
-        registrationMessage('Could not load registrations. Press Refresh to try again.');
+        button.textContent = 'Refresh';
+        fail();
       }
+    }
+
+    function loadRegistrations() {
+      if (!kept['/api/registrations']) {
+        registrationMessage('Loading…');
+      }
+      return showLatest('/api/registrations', document.getElementById('reg-refresh'), function (data) {
+        registrations = data.rows;
+        signedIn(data);
+        document.getElementById('reg-email-column').hidden = !canEmail;
+        renderRegistrations();
+      }, function () {
+        registrationMessage('Could not load registrations. Press Refresh to try again.');
+      });
     }
 
     document.getElementById('reg-refresh').addEventListener('click', loadRegistrations);
@@ -1485,28 +1527,19 @@
       renderRegistrations();
     });
 
-    async function loadResponses() {
-      showTableMessage('Loading…');
-      try {
-        const response = await fetch('/api/responses');
-        if (response.status === 401) {
-          window.location.assign('/login');
-          return;
-        }
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error);
-        }
+    function loadResponses() {
+      if (!kept['/api/responses']) {
+        showTableMessage('Loading…');
+      }
+      return showLatest('/api/responses', document.getElementById('refresh'), function (data) {
         responses = data.rows;
-        canEmail = Boolean(data.canEmail);
+        signedIn(data);
         document.getElementById('email-panel').hidden = !canEmail;
         document.getElementById('email-column').hidden = !canEmail;
-        signedIn(data);
         renderDashboard();
-      } catch (error) {
-        console.error(error);
+      }, function () {
         showTableMessage('Could not load responses. Press Refresh to try again.');
-      }
+      });
     }
 
     function decisionOf(record) {
@@ -1549,6 +1582,7 @@
             if (!response.ok) {
               throw new Error(result.error);
             }
+            decisions += 1;
             record.approval = result.approval;
             record.decisionEmail = result.decisionEmail;
             done();
@@ -1672,43 +1706,35 @@
       }
     }
 
+    // Draws the statistics once every list this login may see has arrived.
+    function showStats() {
+      const lists = [['rsvp', '/api/responses'], ['registrations', '/api/registrations']];
+      if (lists.some(function (list) { return can.includes(list[0]) && !kept[list[1]]; })) {
+        return false;
+      }
+      statData.rsvp = can.includes('rsvp') ? onePerEmail(kept['/api/responses'].rows) : [];
+      statData.registrations = can.includes('registrations') ? onePerEmail(kept['/api/registrations'].rows, decisionOf) : [];
+      renderStats();
+      return true;
+    }
+
     async function loadStats() {
       const note = document.getElementById('stats-note');
-      note.textContent = 'Loading…';
+      const shown = Boolean(kept['/api/me']) && showStats();
+      note.textContent = shown ? 'Updating…' : 'Loading…';
       try {
-        const me = await fetch('/api/me');
-        if (me.status === 401) {
-          window.location.assign('/login');
-          return;
-        }
-        const account = await me.json();
-        if (!me.ok) {
-          throw new Error(account.error);
-        }
-        signedIn(account);
-        const results = await Promise.all([['rsvp', '/api/responses'], ['registrations', '/api/registrations']].map(async function (source) {
-          if (!can.includes(source[0])) {
-            return { rows: [] };
-          }
-          const response = await fetch(source[1]);
-          if (response.status === 401) {
-            window.location.assign('/login');
-          }
-          const data = await response.json();
-          if (!response.ok) {
-            throw new Error(data.error);
-          }
-          return data;
-        }));
-        statData.rsvp = onePerEmail(results[0].rows);
-        statData.registrations = onePerEmail(results[1].rows, decisionOf);
+        signedIn(await fetchData('/api/me'));
+        await Promise.all([['rsvp', '/api/responses'], ['registrations', '/api/registrations']]
+          .filter(function (list) { return can.includes(list[0]); })
+          .map(function (list) { return fetchData(list[1]); }));
+        showStats();
         note.textContent = can.includes('rsvp') || can.includes('registrations')
           ? 'Click a number to see the people. Repeat submissions from one email address are counted once.'
           : 'Your login has no access to any data yet. Ask the super admin.';
-        renderStats();
       } catch (error) {
         console.error(error);
-        note.textContent = 'Could not load the statistics. Press Refresh to try again.';
+        note.textContent = shown ? 'Could not update the statistics. Press Refresh to try again.'
+          : 'Could not load the statistics. Press Refresh to try again.';
       }
     }
 

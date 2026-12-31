@@ -110,6 +110,9 @@ function doPost(e) {
   if (payload.action === 'registrations') {
     return reply({ status: 'ok', rows: listRegistrations() });
   }
+  if (payload.action === 'list') {
+    return reply({ status: 'ok', rows: listResponses() });
+  }
   if (payload.action === 'register') {
     return reply(saveRegistration(payload.record));
   }
@@ -152,15 +155,6 @@ function doPost(e) {
       lock.releaseLock();
       sendConfirmation(payload.record);
       return reply({ status: 'ok' });
-    }
-
-    if (payload.action === 'list') {
-      const rows = sheet.getDataRange().getValues().slice(1).map(function (values) {
-        const row = {};
-        KEYS.forEach(function (key, index) { row[key] = values[index]; });
-        return row;
-      });
-      return reply({ status: 'ok', rows: rows });
     }
 
     return reply({ status: 'error', message: 'Unknown action' });
@@ -500,6 +494,15 @@ function changeUser(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function listResponses() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  return (sheet ? sheet.getDataRange().getValues().slice(1) : []).map(function (values) {
+    const row = {};
+    KEYS.forEach(function (key, index) { row[key] = values[index]; });
+    return row;
+  });
 }
 
 function listRegistrations() {
