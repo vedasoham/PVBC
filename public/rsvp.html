@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0F294A">
-  <meta name="description" content="Official RSVP for Pre-Vibrant BioVenture Connect, 9–10 January 2027 at GBU Gandhinagar.">
-  <title>Official RSVP | Pre-Vibrant BioVenture Connect</title>
+  <meta name="description" content="Official RSVP for Pre-Vibrant Gujarat Summit 2027 BioVenture Connect, 9–10 January 2027 at GBU Gandhinagar.">
+  <title>Official RSVP | Pre-Vibrant Gujarat Summit 2027 BioVenture Connect</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:ital,wght@0,600;0,700;1,400&display=swap">
@@ -618,22 +618,16 @@
         justify-content: center;
       }
 
-      /* On phones the two universities share the first line, with the other pair below. */
+      /* On phones the same single line, with every logo scaled to the screen width. */
       .logos {
-        --logo: clamp(76px, 23vw, 100px);
-        justify-content: center;
+        --logo: calc((100vw - 60px) / 7.3);
+        flex-wrap: nowrap;
+        gap: 6px;
         padding: 12px 0 0;
-        margin-bottom: 8px;
+        margin-bottom: 14px;
       }
 
-      .logos .logo-gbu { height: clamp(48px, 14.5vw, 72px); }
-      .logos .logo-uoe { height: clamp(40px, 12vw, 60px); }
-
-      .logo-pair {
-        order: 1;
-        flex-basis: 100%;
-        justify-content: center;
-      }
+      .banner h1 small { font-size: clamp(0.68rem, 3vw, 1rem); letter-spacing: clamp(0.08em, 0.6vw, 0.32em); }
 
       .banner {
         padding: 0 0 28px;
@@ -696,10 +690,10 @@
         </div>
         <img class="logo-uoe" src="/logos/uoe.png" alt="University of Edinburgh" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
       </div>
-      <h1><small>Pre-Vibrant Gujarat 2027</small> BioVenture Connect</h1>
+      <h1><small>Pre-Vibrant Gujarat Summit 2027</small> BioVenture Connect</h1>
       <p class="banner-subtitle">Roadmap to the Next 100 Deep-Tech Biotech Innovations in Gujarat</p>
       <p class="organizers">Jointly organised by Gujarat Biotechnology University (GBU) &amp; University of Edinburgh (UoE)</p>
-      <p class="deadline">Deadline: 3 January 2027</p>
+      <p class="deadline">Deadline: 4 January 2027</p>
     </div>
   </header>
 
@@ -795,7 +789,7 @@
     <section id="confirmation" class="form-card confirmation" aria-labelledby="confirmation-title" hidden>
       <span class="confirmation-mark" aria-hidden="true">✓</span>
       <h2 id="confirmation-title" tabindex="-1">Response Recorded</h2>
-      <p class="confirmation-copy">Thank you for responding to the official RSVP for Pre-Vibrant BioVenture Connect.</p>
+      <p class="confirmation-copy">Thank you for responding to the official RSVP for Pre-Vibrant Gujarat Summit 2027 BioVenture Connect.</p>
       <p class="recorded-id">Confirmation ID: <span id="confirmation-id"></span></p>
       <p id="confirmation-status" class="confirmation-status"></p>
       <button id="another-response" class="another-button" type="button">Submit another response</button>
@@ -810,7 +804,7 @@
           <img src="/logos/gbu-webLogo.png" alt="Gujarat Biotechnology University">
           <img src="/logos/uoe.png" alt="University of Edinburgh">
         </div>
-        <p class="footer-title">Pre-Vibrant BioVenture Connect 2027</p>
+        <p class="footer-title">Pre-Vibrant Gujarat Summit 2027 BioVenture Connect</p>
         <p class="footer-host"><strong>Gujarat Biotechnology University</strong>GBU Campus, GIFT City Road, Gandhinagar, Gujarat, India</p>
       </div>
     </div>

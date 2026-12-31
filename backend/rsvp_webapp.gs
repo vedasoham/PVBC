@@ -37,58 +37,58 @@ const BATCH_SIZE = 40;
 // {name} and {organisation} are replaced. A blank line (\n\n) starts a new paragraph.
 const EMAILS = {
   Accepted: {
-    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    subject: 'RSVP Confirmed: Pre-Vibrant Gujarat Summit 2027 BioVenture Connect (9–10 January 2027)',
     status: 'RSVP Confirmed',
     colour: '#047857',
     tint: '#ECFDF5',
-    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).',
+    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant Gujarat Summit 2027 BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).',
     after: 'The detailed programme schedule and arrival instructions will be shared with you closer to the event. For any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   SelfArranged: {
-    subject: 'RSVP Confirmed: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    subject: 'RSVP Confirmed: Pre-Vibrant Gujarat Summit 2027 BioVenture Connect (9–10 January 2027)',
     status: 'RSVP Confirmed',
     colour: '#047857',
     tint: '#ECFDF5',
-    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).\n\nWe have noted that you will be making your own travel and accommodation arrangements.',
+    before: 'Dear {name},\n\nThank you for confirming your presence. We look forward to welcoming you at the Gujarat Biotechnology University campus for Pre-Vibrant Gujarat Summit 2027 BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE).\n\nWe have noted that you will be making your own travel and accommodation arrangements.',
     after: 'The detailed programme schedule and venue arrival instructions will be shared with you closer to the event. If your travel or accommodation plans change, or for any queries, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   Registered: {
-    subject: 'Registration Received: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    subject: 'Registration Received: Pre-Vibrant Gujarat Summit 2027 BioVenture Connect (9–10 January 2027)',
     status: 'Registration Received',
     colour: '#047857',
     tint: '#ECFDF5',
-    before: 'Dear {name},\n\nThank you for registering for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE). We have received your details.',
+    before: 'Dear {name},\n\nThank you for registering for Pre-Vibrant Gujarat Summit 2027 BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE). We have received your details.',
     after: 'Your registration is awaiting approval. You will receive an email from us soon.\n\nFor any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   // Sent when the organisers approve or reject a registration on the dashboard.
   Approved: {
-    subject: 'Registration Approved: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    subject: 'Registration Approved: Pre-Vibrant Gujarat Summit 2027 BioVenture Connect (9–10 January 2027)',
     status: 'Registration Approved',
     colour: '#047857',
     tint: '#ECFDF5',
-    before: 'Dear {name},\n\nWe are pleased to inform you that your registration for Pre-Vibrant BioVenture Connect 2027, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE), has been approved. We look forward to welcoming you at the Gujarat Biotechnology University campus.',
+    before: 'Dear {name},\n\nWe are pleased to inform you that your registration for Pre-Vibrant Gujarat Summit 2027 BioVenture Connect, jointly organised by Gujarat Biotechnology University (GBU) and the University of Edinburgh (UoE), has been approved. We look forward to welcoming you at the Gujarat Biotechnology University campus.',
     after: 'Please keep your Registration ID for reference. The detailed programme schedule and arrival instructions will be shared with you closer to the event.\n\nFor any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   Rejected: {
-    subject: 'Registration Update: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    subject: 'Registration Update: Pre-Vibrant Gujarat Summit 2027 BioVenture Connect (9–10 January 2027)',
     status: 'Registration Update',
     colour: '#334155',
     tint: '#F1F5F9',
-    before: 'Dear {name},\n\nThank you for your interest in Pre-Vibrant BioVenture Connect 2027. After review, we regret to inform you that we are unable to approve your registration for this event.',
+    before: 'Dear {name},\n\nThank you for your interest in Pre-Vibrant Gujarat Summit 2027 BioVenture Connect. After review, we regret to inform you that we are unable to approve your registration for this event.',
     after: 'We appreciate the time you took to apply and hope to welcome you at a future event.\n\nFor any queries or assistance, please contact Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.'
   },
   Declined: {
-    subject: 'Response Recorded: Pre-Vibrant BioVenture Connect 2027 (9–10 January 2027)',
+    subject: 'Response Recorded: Pre-Vibrant Gujarat Summit 2027 BioVenture Connect (9–10 January 2027)',
     status: 'Response Recorded',
     colour: '#334155',
     tint: '#F1F5F9',
-    before: 'Dear {name},\n\nThank you for letting us know. While we regret that you are unable to join us on this occasion for Pre-Vibrant BioVenture Connect 2027, we value your association and look forward to welcoming you at future events. Should your schedule change, or if you would like to nominate a representative from {organisation}, please feel free to reach out to Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.',
+    before: 'Dear {name},\n\nThank you for letting us know. While we regret that you are unable to join us on this occasion for Pre-Vibrant Gujarat Summit 2027 BioVenture Connect, we value your association and look forward to welcoming you at future events. Should your schedule change, or if you would like to nominate a representative from {organisation}, please feel free to reach out to Mr. Chirag Rathod, Placement Officer and Industry-Academia Connector, Gujarat Biotechnology University, at placementcell@gbu.edu.in.',
     after: ''
   }
 };
 const EVENT_DETAILS = [['Dates', '9–10 January 2027'],
   ['Venue', 'GBU Campus, GIFT City Road, Gandhinagar, Gujarat, India']];
-const SIGN_OFF = 'Warm regards,\nOrganising Committee\nPre-Vibrant BioVenture Connect 2027\n' +
+const SIGN_OFF = 'Warm regards,\nOrganising Committee\nPre-Vibrant Gujarat Summit 2027 BioVenture Connect\n' +
   'Gujarat Biotechnology University & University of Edinburgh';
 // Every email goes from this address, or not at all.
 const SENDER = 'pa2director@gbu.edu.in';
@@ -364,7 +364,7 @@ function emailHtml(group, before, after, id, details) {
   return '<div style="margin:0;padding:24px 8px;background:#F8FAFC;font-family:Arial,Helvetica,sans-serif">' +
     '<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0">' +
     '<tr><td align="center" style="padding:16px 24px 12px;color:#1E3A8A;font-size:13px;font-weight:bold">' +
-    'Pre-Vibrant BioVenture Connect | 2027 | Gujarat Biotechnology University</td></tr>' +
+    'Pre-Vibrant Gujarat Summit 2027<br>BioVenture Connect | Gujarat Biotechnology University</td></tr>' +
     '<tr><td align="center" style="padding:11px 24px;background:' + template.tint + ';color:' + template.colour + ';font-size:16px;font-weight:bold">' +
     template.status + '</td></tr>' +
     '<tr><td style="padding:24px 28px 0">' + paragraphs(before, text) +
