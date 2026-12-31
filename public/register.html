@@ -86,22 +86,41 @@
       pointer-events: none;
     }
 
+    /* GBU | Government of Gujarat and DST | University of Edinburgh. Every logo is sized from --logo. */
     .logos {
+      --logo: clamp(56px, 8.2vw, 136px);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
+      gap: 12px 16px;
       padding: 14px 0 0;
-      margin-bottom: 6px;
+      margin-bottom: 18px;
       font-size: 0.85rem;
       font-weight: 600;
     }
 
     .logos img {
       display: block;
-      max-width: 49%;
-      height: clamp(80px, 7vw, 128px);
+      max-width: 100%;
       object-fit: contain;
+    }
+
+    .logos .logo-gbu { height: calc(var(--logo) * 0.9); }
+    .logos .logo-gujarat { height: var(--logo); }
+    .logos .logo-dst { height: calc(var(--logo) * 0.82); }
+    .logos .logo-uoe { height: calc(var(--logo) * 0.76); }
+
+    .logo-pair {
+      display: flex;
+      align-items: center;
+      gap: calc(var(--logo) * 0.14);
+    }
+
+    .logo-rule {
+      width: 2px;
+      height: var(--logo);
+      background: #94A3B8;
     }
 
     .banner h1 {
@@ -599,13 +618,21 @@
         justify-content: center;
       }
 
-      .logos img {
-        height: clamp(40px, 13vw, 52px);
-      }
-
+      /* On phones the two universities share the first line, with the other pair below. */
       .logos {
+        --logo: clamp(76px, 23vw, 100px);
+        justify-content: center;
         padding: 12px 0 0;
         margin-bottom: 8px;
+      }
+
+      .logos .logo-gbu { height: clamp(48px, 14.5vw, 72px); }
+      .logos .logo-uoe { height: clamp(40px, 12vw, 60px); }
+
+      .logo-pair {
+        order: 1;
+        flex-basis: 100%;
+        justify-content: center;
       }
 
       .banner {
@@ -738,8 +765,13 @@
   <header class="banner">
     <div class="wrap banner-copy">
       <div class="logos">
-        <img src="/logos/gbu-webLogo.png" alt="Gujarat Biotechnology University" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
-        <img src="/logos/uoe.png" alt="University of Edinburgh" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
+        <img class="logo-gbu" src="/logos/gbu-webLogo.png" alt="Gujarat Biotechnology University" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
+        <div class="logo-pair">
+          <img class="logo-gujarat" src="/logos/govt-gujarat-web.png" alt="Government of Gujarat" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
+          <span class="logo-rule" aria-hidden="true"></span>
+          <img class="logo-dst" src="/logos/dst-web.png" alt="Department of Science and Technology, Government of Gujarat" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
+        </div>
+        <img class="logo-uoe" src="/logos/uoe.png" alt="University of Edinburgh" onerror="this.outerHTML='&lt;span&gt;'+this.alt+'&lt;/span&gt;'">
       </div>
       <h1><small>Pre-Vibrant Gujarat 2027</small> BioVenture Connect</h1>
       <p class="banner-subtitle">Roadmap to the Next 100 Deep-Tech Biotech Innovations in Gujarat</p>

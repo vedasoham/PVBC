@@ -24,7 +24,8 @@ export default {
     if (path === '/register' || path === '/register.html') {
       return env.ASSETS.fetch(new Request(new URL('/register', url), request));
     }
-    if (path === '/logos/gbu-weblogo.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg') {
+    if (path === '/logos/gbu-weblogo.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg'
+      || path === '/logos/govt-gujarat-web.png' || path === '/logos/dst-web.png') {
       return env.ASSETS.fetch(request);
     }
     if (path === '/api/register') {
@@ -62,6 +63,9 @@ export default {
     }
     if (path === '/api/me') {
       return json({ user, ...access });
+    }
+    if (path === '/api/people') {
+      return managePeople(request, env);
     }
     if (path === '/api/users') {
       return manageUsers(request, env, user);
@@ -220,13 +224,14 @@ function isSuperAdmin(env, user) {
 }
 
 // What the super admin can allow each user. The super admin has all of them.
-const PERMISSIONS = ['rsvp', 'registrations', 'approve', 'download'];
+const PERMISSIONS = ['rsvp', 'registrations', 'approve', 'download', 'idcards'];
 const NEEDS = {
   '/api/responses': ['rsvp'],
   '/api/export': ['rsvp', 'download'],
   '/api/registrations': ['registrations'],
   '/api/export-registrations': ['registrations', 'download'],
-  '/api/approve': ['registrations', 'approve']
+  '/api/approve': ['registrations', 'approve'],
+  '/api/people': ['idcards']
 };
 
 // A login with nothing ticked, including any other Cloudflare login, can see no data.
@@ -294,6 +299,43 @@ async function sheetUsers(env, fresh) {
     userCache = { at: Date.now(), users: (await callSheet(env, { action: 'users' })).users };
   }
   return userCache.users;
+}
+
+const CARD_CATEGORIES = ['Volunteer', 'Participant', 'Speaker', 'Delegate'];
+
+// The ID card list: GET returns it; POST adds or changes people, or removes one.
+async function managePeople(request, env) {
+  try {
+    if (request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      if (typeof body?.remove === 'string') {
+        await callSheet(env, { action: 'removePerson', id: body.remove });
+      } else {
+        const list = Array.isArray(body?.people) ? body.people : [];
+        const people = list.map(cardPerson);
+        if (!people.length || people.length > 500 || people.includes(null)) {
+          return json({ error: 'Each person needs a name (100 characters), a category, and details of at most 150 characters.' }, 400);
+        }
+        await callSheet(env, { action: 'savePeople', people });
+      }
+    }
+    return json({ rows: (await callSheet(env, { action: 'people' })).rows });
+  } catch (error) {
+    console.error(error);
+    return json({ error: 'Could not reach the ID card list. Publish the latest Apps Script if you have not. ' + error.message }, 502);
+  }
+}
+
+// A checked copy of one person, with a new ID number if they have none; null if something is wrong.
+function cardPerson(input) {
+  const text = (name) => (typeof input?.[name] === 'string' ? input[name].trim() : '');
+  const person = { id: text('id'), fullName: text('fullName'), designation: text('designation'), org: text('org'), category: text('category') };
+  if (!person.fullName || person.fullName.length > 100 || person.designation.length > 150 || person.org.length > 150
+    || !CARD_CATEGORIES.includes(person.category) || (person.id && !/^[A-Za-z0-9-]{3,40}$/.test(person.id))) {
+    return null;
+  }
+  person.id ||= 'PVBC-' + person.category.slice(0, 3).toUpperCase() + '-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+  return person;
 }
 
 async function sendEmails(request, env, user) {

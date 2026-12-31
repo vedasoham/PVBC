@@ -113,6 +113,12 @@ function doPost(e) {
   if (payload.action === 'list') {
     return reply({ status: 'ok', rows: listResponses() });
   }
+  if (payload.action === 'people') {
+    return reply({ status: 'ok', rows: listPeople() });
+  }
+  if (payload.action === 'savePeople' || payload.action === 'removePerson') {
+    return reply(changePeople(payload));
+  }
   if (payload.action === 'register') {
     return reply(saveRegistration(payload.record));
   }
@@ -490,6 +496,48 @@ function changeUser(payload) {
       if (String(rows[index][0]) === String(payload.id)) sheet.deleteRow(index + 1);
     }
     if (payload.action === 'saveUser') sheet.appendRow(["'" + payload.id, "'" + payload.hash, new Date(), "'" + (payload.permissions || '')]);
+    return { status: 'ok' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// The ID card list made on the dashboard.
+const ID_SHEET = 'ID_Cards';
+const ID_KEYS = ['id', 'fullName', 'designation', 'org', 'category'];
+
+function listPeople() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ID_SHEET);
+  return (sheet ? sheet.getDataRange().getValues().slice(1) : []).map(function (values) {
+    const row = {};
+    ID_KEYS.forEach(function (key, index) { row[key] = String(values[index]); });
+    return row;
+  });
+}
+
+// Adds people, or overwrites the row with the same ID; or removes one person.
+function changePeople(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = headed(SpreadsheetApp.getActiveSpreadsheet(), ID_SHEET,
+      ['ID', 'Full Name', 'Designation', 'Organisation', 'Category']);
+    const ids = sheet.getDataRange().getValues().map(function (row) { return String(row[0]); });
+    if (payload.action === 'removePerson') {
+      for (let index = ids.length - 1; index > 0; index--) {
+        if (ids[index] === String(payload.id)) sheet.deleteRow(index + 1);
+      }
+      return { status: 'ok' };
+    }
+    const added = [];
+    payload.people.forEach(function (person) {
+      const row = rowFor(ID_KEYS, person);
+      const index = ids.indexOf(String(person.id));
+      if (index > 0) sheet.getRange(index + 1, 1, 1, ID_KEYS.length).setValues([row]);
+      else added.push(row);
+    });
+    if (added.length) sheet.getRange(sheet.getLastRow() + 1, 1, added.length, ID_KEYS.length).setValues(added);
+    SpreadsheetApp.flush();
     return { status: 'ok' };
   } finally {
     lock.releaseLock();
