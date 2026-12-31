@@ -121,7 +121,7 @@ async function submitRsvp(request, env) {
 
 // The questions each participant category answers: [name, required, allowed values or 'url' or 'words'].
 const CATEGORIES = {
-  'Academic': [['role', true, ['Student / Research Scholar', 'Faculty / Professor']],
+  'Academic': [['role', true, ['Student / Research Scholar', 'Faculty / Professor / Scientist']],
     ['designation', true], ['department', true], ['overview', true, 'words']],
   'Startup': [['role', true, ['Founder / Co-Founder', 'Leadership / Core Team', 'Employee']],
     ['stage', true, ['Ideation / Pre-Seed', 'Prototype / MVP', 'Seed / Early Revenue', 'Growth / Scaling']],
