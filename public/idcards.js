@@ -5,17 +5,18 @@
 (function () {
   const ALL = 'All categories';
   const BACK = 'Back side';
-  // The colour of the category lettering on the event card. The two yellows are a little deep,
-  // so that they can still be read on the white box.
+  // The colour of the category lettering on the event card. The yellow is a little deep,
+  // so that it can still be read on the white box.
   const COLOURS = {
+    'Invitee': '#B8860B',
     'Speaker': '#EAB308',
-    'Invitee': '#C98200',
     'Delegate': '#1E3A8A',
-    'Committee Member': '#15803D',
-    'Volunteer': '#C62828',
-    'GBU Member': '#6A1B9A'
+    'Media': '#800000',
+    'Committee Member': '#800000'
   };
   const CATEGORIES = Object.keys(COLOURS);
+  // Categories used before, and what those people are now.
+  const RENAMED = { 'Participant': 'Delegate', 'Organiser': 'Committee Member' };
   const EVENT_FILES = { 'All categories': '/id-card/card-front.png', 'Back side': '/id-card/card-back.png' };
   const FIELDS = [['fullName', 'Name'], ['designation', 'Designation'], ['org', 'Organisation'],
     ['category', 'Category'], ['id', 'ID number']];
@@ -510,9 +511,9 @@
     if (!response.ok) {
       throw new Error(data.error);
     }
-    // "Participant" was a category before; those people are delegates.
     people = data.rows.map(function (person) {
-      return person.category === 'Participant' ? Object.assign({}, person, { category: 'Delegate' }) : person;
+      const renamed = RENAMED[person.category];
+      return renamed ? Object.assign({}, person, { category: renamed }) : person;
     });
     listed = true;
     renderPeople();
@@ -726,7 +727,16 @@
 
   const bytesOf = async function (blob) { return new Uint8Array(await blob.arrayBuffer()); };
 
+  // People saved under a category that no longer exists get no card until it is changed.
+  function retired(person) {
+    return !COLOURS[person.category];
+  }
+
   function cardCanvas(person) {
+    if (retired(person)) {
+      throw new Error(person.category + ' is no longer a category. Edit ' + person.fullName
+        + ' on the ID Cards page and choose another.');
+    }
     const design = designs[designKey(person.category)];
     if (!design) {
       throw new Error('Upload a PNG template for ' + person.category + ' (or for All categories) on the ID Cards page first.');
@@ -736,22 +746,30 @@
     return { canvas: canvas, design: design };
   }
 
-  // A PNG shows the front and, if there is one, the back beside it at the same height.
-  function pngCanvas(person) {
-    const front = cardCanvas(person).canvas;
-    const back = designs[BACK];
-    if (!back) {
-      return front;
-    }
-    const gap = Math.round(front.width * 0.05);
-    const width = Math.round(back.image.width * front.height / back.image.height);
-    const both = document.createElement('canvas');
-    both.width = front.width + gap + width;
-    both.height = front.height;
-    const context = both.getContext('2d');
-    context.drawImage(front, 0, 0);
-    context.drawImage(back.image, front.width + gap, 0, width, front.height);
-    return both;
+  // A PNG holds one side. Its print size is written into the file, so that it prints at the card's width.
+  async function pngFile(canvas, widthMm) {
+    const png = await bytesOf(await toBlob(canvas, 'image/png'));
+    const chunk = new Uint8Array(21);
+    const view = new DataView(chunk.buffer);
+    const perMetre = Math.round(canvas.width * 1000 / widthMm);
+    view.setUint32(0, 9);
+    chunk.set(encoder.encode('pHYs'), 4);
+    view.setUint32(8, perMetre);
+    view.setUint32(12, perMetre);
+    chunk[16] = 1;
+    view.setUint32(17, crc32(chunk.subarray(4, 17)));
+    // The print size goes straight after the 33 bytes of signature and header.
+    return new Blob([png.subarray(0, 33), chunk, png.subarray(33)], { type: 'image/png' });
+  }
+
+  function backCanvas() {
+    const image = designs[BACK].image;
+    const scale = Math.min(1, MAX_PIXELS / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
   }
 
   // A PDF page holds one side of a card as a JPEG, at the card's printed size.
@@ -896,14 +914,32 @@
     window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
   }
 
-  async function cardFile(person, type, backs) {
-    return type === 'png' ? toBlob(pngCanvas(person), 'image/png') : makePdf(await pdfPages(person, backs));
+  // The files for one card: a PDF with both sides, or a PNG for each side.
+  async function cardFiles(person, type, backs) {
+    const name = fileName(person, type);
+    if (type === 'pdf') {
+      return [{ name: name, blob: makePdf(await pdfPages(person, backs)) }];
+    }
+    const card = cardCanvas(person);
+    const widthMm = card.design.widthMm;
+    const front = await pngFile(card.canvas, widthMm);
+    if (!designs[BACK]) {
+      return [{ name: name, blob: front }];
+    }
+    backs[widthMm] = backs[widthMm] || await pngFile(backCanvas(), widthMm);
+    return [{ name: name.replace(/\.png$/, '_front.png'), blob: front },
+      { name: name.replace(/\.png$/, '_back.png'), blob: backs[widthMm] }];
+  }
+
+  async function downloadCard(person, type) {
+    const files = await cardFiles(person, type, {});
+    files.forEach(function (file) { download(file.blob, file.name); });
+    return files.map(function (file) { return file.name; }).join(' and ');
   }
 
   async function exportOne(person, type) {
     try {
-      download(await cardFile(person, type, {}), fileName(person, type));
-      say('Downloaded ' + fileName(person, type));
+      say('Downloaded ' + await downloadCard(person, type));
     } catch (error) {
       say(error.message);
     }
@@ -914,6 +950,13 @@
     const list = shownPeople();
     if (!list.length) {
       say('There is nobody in the list to export.');
+      return;
+    }
+    const old = list.filter(retired);
+    if (old.length) {
+      say(old.length + ' people are in a category that no longer exists (' + Array.from(new Set(old.map(function (person) {
+        return person.category;
+      }))).join(', ') + '). Edit or remove them, or choose a category in the filter.');
       return;
     }
     const missing = list.find(function (person) { return !designKey(person.category); });
@@ -932,8 +975,10 @@
         if (kind === 'sheet') {
           results.push.apply(results, await pdfPages(person, backs));
         } else {
-          const blob = await cardFile(person, kind, backs);
-          results.push({ name: fileName(person, kind), bytes: await bytesOf(blob) });
+          const files = await cardFiles(person, kind, backs);
+          for (let side = 0; side < files.length; side++) {
+            results.push({ name: files[side].name, bytes: await bytesOf(files[side].blob) });
+          }
         }
       }
       if (kind === 'sheet') {
@@ -981,7 +1026,7 @@
           const person = people.find(function (entry) { return entry.id === String(record.id); })
             || (form === 'rsvp' ? fromForm(record, record.title, 'Invitee')
               : fromForm(record, record.designation || record.role, 'Delegate'));
-          download(await cardFile(person, type, {}), fileName(person, type));
+          await downloadCard(person, type);
         } catch (error) {
           window.alert(error.message);
         }

@@ -304,7 +304,7 @@ async function sheetUsers(env, fresh) {
   return userCache.users;
 }
 
-const CARD_CATEGORIES = ['Speaker', 'Invitee', 'Delegate', 'Committee Member', 'Volunteer', 'GBU Member'];
+const CARD_CATEGORIES = ['Invitee', 'Speaker', 'Delegate', 'Media', 'Committee Member'];
 
 // The ID card list: GET returns it; POST adds or changes people, or removes one.
 async function managePeople(request, env) {
