@@ -1,19 +1,40 @@
-// ID cards: a list of people (kept in the Google Sheet), a card design (your PNG plus text positions,
-// kept in this browser) and export to PNG, PDF and ZIP. No libraries.
+// ID cards: a list of people (kept in the Google Sheet), a card design (front PNG plus text positions, and
+// a back PNG shared by everyone) and export to PNG, PDF and ZIP. The event card in /id-card is used unless
+// other files are uploaded; uploads and text positions are kept in this browser. No libraries.
 // Uses can, fetchData, onePerEmail, decisionOf, attendanceOf and appendCell from index.html.
 (function () {
   const ALL = 'All categories';
-  const CATEGORIES = ['Volunteer', 'Participant', 'Speaker', 'Delegate'];
+  const BACK = 'Back side';
+  // The colour of the category lettering on the event card. The two yellows are a little deep,
+  // so that they can still be read on the white box.
+  const COLOURS = {
+    'Speaker': '#EAB308',
+    'Invitee': '#C98200',
+    'Delegate': '#1E3A8A',
+    'Committee Member': '#15803D',
+    'Volunteer': '#C62828',
+    'GBU Member': '#6A1B9A'
+  };
+  const CATEGORIES = Object.keys(COLOURS);
+  const EVENT_FILES = { 'All categories': '/id-card/card-front.png', 'Back side': '/id-card/card-back.png' };
   const FIELDS = [['fullName', 'Name'], ['designation', 'Designation'], ['org', 'Organisation'],
     ['category', 'Category'], ['id', 'ID number']];
   // Positions and sizes are fractions of the card, so they fit a template of any resolution.
   // x and y are the centre of the text box; size and width are fractions of the card width.
   const LAYOUT = {
-    fullName: { y: 0.55, size: 0.07, bold: true },
-    designation: { y: 0.63, size: 0.04 },
-    org: { y: 0.69, size: 0.04 },
-    category: { y: 0.8, size: 0.055, bold: true, color: '#d97706' },
-    id: { y: 0.92, size: 0.03 }
+    fullName: { y: 0.548, size: 0.075, bold: true },
+    designation: { y: 0.597, size: 0.034 },
+    org: { y: 0.64, size: 0.042, bold: true },
+    category: { y: 0.746, size: 0.058, bold: true, color: '#d97706' },
+    id: { y: 0.677, size: 0.022 }
+  };
+  // How the lettering on the event card differs from the plain settings.
+  const EVENT_STYLE = {
+    fullName: { color: '#1f1f1f', caps: true, heavy: true, shadow: true, wrap: true },
+    designation: { color: '#333333' },
+    org: { color: '#111111' },
+    category: { caps: true, heavy: true, width: 0.56 },
+    id: { show: false, color: '#333333' }
   };
   const MAX_PIXELS = 2400;
   const $ = function (id) { return document.getElementById(id); };
@@ -26,12 +47,13 @@
   let selected = 'fullName';
   let drag = null;
   let loading = null;
+  let listed = false;
 
   function defaultFields() {
     const fields = {};
     FIELDS.forEach(function (field) {
-      fields[field[0]] = Object.assign({ show: true, x: 0.5, width: 0.85, align: 'center', font: 'Arial',
-        bold: false, color: '#1e3a8a' }, LAYOUT[field[0]]);
+      fields[field[0]] = Object.assign({ show: true, x: 0.5, width: 0.85, align: 'center', font: 'Montserrat',
+        bold: false, color: '#1e3a8a' }, LAYOUT[field[0]], EVENT_STYLE[field[0]]);
     });
     return fields;
   }
@@ -65,7 +87,8 @@
     const design = designs[key];
     try {
       await transaction('readwrite', function (store) {
-        store.put({ blob: design.blob, fileName: design.fileName, widthMm: design.widthMm, fields: design.fields }, key);
+        store.put({ blob: design.blob, fileName: design.fileName, widthMm: design.widthMm, fields: design.fields,
+          builtIn: design.builtIn }, key);
       });
     } catch (error) {
       console.error(error);
@@ -73,14 +96,40 @@
     }
   }
 
+  // The event card's picture comes from the site each time; only its text positions are kept here.
+  async function useEventCard(key) {
+    const response = await fetch(EVENT_FILES[key]);
+    if (!response.ok) {
+      throw new Error('The event card could not be loaded.');
+    }
+    const blob = await response.blob();
+    const image = await createImageBitmap(blob);
+    designs[key] = Object.assign({ widthMm: 100, fields: defaultFields() }, designs[key],
+      { blob: blob, image: image, fileName: 'event card', builtIn: true });
+  }
+
   async function loadDesigns() {
-    const found = await transaction('readonly', function (store) {
-      return { keys: store.getAllKeys(), values: store.getAll() };
-    });
-    for (let index = 0; index < found.keys.result.length; index++) {
-      const design = found.values.result[index];
-      design.image = await createImageBitmap(design.blob);
-      designs[found.keys.result[index]] = design;
+    try {
+      const found = await transaction('readonly', function (store) {
+        return { keys: store.getAllKeys(), values: store.getAll() };
+      });
+      for (let index = 0; index < found.keys.result.length; index++) {
+        const design = found.values.result[index];
+        design.image = await createImageBitmap(design.blob);
+        designs[found.keys.result[index]] = design;
+      }
+    } catch (error) {
+      console.error(error);
+      say('Designs saved in this browser could not be read.');
+    }
+    // Lettering drawn before its font has arrived would come out in another font.
+    await Promise.all(['400', '700', '800'].map(function (weight) {
+      return document.fonts.load(weight + ' 40px Montserrat').catch(console.error);
+    }));
+    for (const key in EVENT_FILES) {
+      if (!designs[key] || designs[key].builtIn) {
+        await useEventCard(key);
+      }
     }
   }
 
@@ -106,27 +155,52 @@
     const context = canvas.getContext('2d');
     context.drawImage(image, 0, 0, width, height);
 
+    const colour = design.builtIn && COLOURS[person.category];
+
     FIELDS.forEach(function (item) {
       const field = design.fields[item[0]];
-      const text = String(person[item[0]] || '');
+      const value = String(person[item[0]] || '');
+      const text = field.caps ? value.toUpperCase() : value;
       if (!field.show || !text) {
         return;
       }
-      const font = function (size) { return (field.bold ? 'bold ' : '') + size + 'px "' + field.font + '"'; };
+      const weight = field.bold ? (field.heavy ? '800 ' : 'bold ') : '';
+      const font = function (size) { return weight + size + 'px "' + field.font + '", Arial, sans-serif'; };
       const room = field.width * width;
       let size = field.size * width;
       context.font = font(size);
-      const measured = context.measureText(text).width;
-      // A long name is made smaller so that it stays inside its box.
+      const widest = function (list) {
+        return Math.max.apply(null, list.map(function (line) { return context.measureText(line).width; }));
+      };
+      let lines = [text];
+      // A name that would have to shrink a lot goes on two lines of about equal width.
+      const words = text.split(/\s+/);
+      if (field.wrap && words.length > 1 && widest(lines) > room / 0.75) {
+        const splits = words.slice(1).map(function (word, index) {
+          return [words.slice(0, index + 1).join(' '), words.slice(index + 1).join(' ')];
+        });
+        lines = splits.sort(function (a, b) { return widest(a) - widest(b); })[0];
+        size *= 0.75;
+        context.font = font(size);
+      }
+      // Anything still too long is made smaller so that it stays inside its box.
+      const measured = widest(lines);
       if (measured > room) {
         size *= room / measured;
         context.font = font(size);
       }
       const shift = field.align === 'left' ? -room / 2 : field.align === 'right' ? room / 2 : 0;
-      context.fillStyle = field.color;
+      context.fillStyle = colour && item[0] === 'category' ? colour : field.color;
       context.textAlign = field.align;
       context.textBaseline = 'middle';
-      context.fillText(text, field.x * width + shift, field.y * height);
+      context.shadowColor = field.shadow ? 'rgba(0, 0, 0, 0.3)' : 'transparent';
+      context.shadowOffsetX = context.shadowOffsetY = size * 0.05;
+      context.shadowBlur = size * 0.08;
+      lines.forEach(function (line, index) {
+        const offset = (index - (lines.length - 1) / 2) * size * 1.1;
+        context.fillText(line, field.x * width + shift, field.y * height + offset);
+      });
+      context.shadowColor = 'transparent';
     });
 
     if (editing) {
@@ -161,6 +235,18 @@
     return designKey(previewPerson().category);
   }
 
+  let backUrl = '';
+
+  function showBack() {
+    const back = designs[BACK];
+    const picture = $('card-back-preview');
+    URL.revokeObjectURL(backUrl);
+    backUrl = back ? URL.createObjectURL(back.blob) : '';
+    picture.src = backUrl;
+    picture.hidden = !back;
+    $('card-back-remove').hidden = !back || Boolean(back.builtIn);
+  }
+
   function draw() {
     const key = currentKey();
     preview.hidden = !key;
@@ -191,12 +277,15 @@
     $('card-align').value = field.align;
     $('card-font').value = field.font;
     $('card-color').value = field.color;
+    // On the event card the category's lettering follows the category colour.
+    $('card-color').disabled = Boolean(designs[key].builtIn) && selected === 'category';
     $('card-mm').value = designs[key].widthMm;
   }
 
   function refresh() {
     draw();
     syncControls();
+    showBack();
   }
 
   // ---- Moving and resizing on the preview ----
@@ -357,8 +446,8 @@
 
   $('card-remove').addEventListener('click', async function () {
     const key = $('card-for').value;
-    if (!designs[key]) {
-      say('There is no separate design for ' + key + '.');
+    if (!designs[key] || designs[key].builtIn) {
+      say(designs[key] ? 'This is the built-in event card.' : 'There is no separate design for ' + key + '.');
       return;
     }
     if (!window.confirm('Remove the design for ' + key + ', including its text positions?')) {
@@ -367,7 +456,40 @@
     delete designs[key];
     await transaction('readwrite', function (store) { store.delete(key); });
     say('Removed the design for ' + key + '.');
+    if (key === ALL) {
+      await useEventCard(ALL).catch(function (error) { say(error.message); });
+    }
     refresh();
+  });
+
+  $('card-back-file').addEventListener('change', async function () {
+    const file = this.files[0];
+    if (!file) {
+      return;
+    }
+    try {
+      if (file.type !== 'image/png') {
+        throw new Error('Choose a PNG file.');
+      }
+      designs[BACK] = { blob: file, fileName: file.name, image: await createImageBitmap(file) };
+      say('Back side added. It is used on every card.');
+      await saveDesign(BACK);
+      showBack();
+    } catch (error) {
+      say(error.message);
+    }
+    this.value = '';
+  });
+
+  $('card-back-remove').addEventListener('click', async function () {
+    if (!window.confirm('Go back to the event\'s back side on all cards?')) {
+      return;
+    }
+    delete designs[BACK];
+    await transaction('readwrite', function (store) { store.delete(BACK); });
+    say('The event back side is in use again.');
+    await useEventCard(BACK).catch(function (error) { say(error.message); });
+    showBack();
   });
 
   $('card-person').addEventListener('change', function () {
@@ -388,7 +510,11 @@
     if (!response.ok) {
       throw new Error(data.error);
     }
-    people = data.rows;
+    // "Participant" was a category before; those people are delegates.
+    people = data.rows.map(function (person) {
+      return person.category === 'Participant' ? Object.assign({}, person, { category: 'Delegate' }) : person;
+    });
+    listed = true;
     renderPeople();
     draw();
   }
@@ -567,7 +693,7 @@
     importFrom(this, '/api/registrations', function (rows) {
       return onePerEmail(rows, decisionOf)
         .filter(function (record) { return decisionOf(record) === 'Approved'; })
-        .map(function (record) { return fromForm(record, record.designation || record.role, 'Participant'); });
+        .map(function (record) { return fromForm(record, record.designation || record.role, 'Delegate'); });
     });
   });
 
@@ -575,7 +701,7 @@
     importFrom(this, '/api/responses', function (rows) {
       return onePerEmail(rows)
         .filter(function (record) { return attendanceOf(record) === 'Accepted'; })
-        .map(function (record) { return fromForm(record, record.title, 'Delegate'); });
+        .map(function (record) { return fromForm(record, record.title, 'Invitee'); });
     });
   });
 
@@ -603,26 +729,57 @@
   function cardCanvas(person) {
     const design = designs[designKey(person.category)];
     if (!design) {
-      throw new Error('Upload a PNG template for ' + person.category + ' (or for All categories) first.');
+      throw new Error('Upload a PNG template for ' + person.category + ' (or for All categories) on the ID Cards page first.');
     }
     const canvas = document.createElement('canvas');
     drawCard(canvas, design, person, false);
     return { canvas: canvas, design: design };
   }
 
-  // A PDF page holds the card as a JPEG, at the card's printed size.
-  async function pdfPage(person) {
-    const card = cardCanvas(person);
+  // A PNG shows the front and, if there is one, the back beside it at the same height.
+  function pngCanvas(person) {
+    const front = cardCanvas(person).canvas;
+    const back = designs[BACK];
+    if (!back) {
+      return front;
+    }
+    const gap = Math.round(front.width * 0.05);
+    const width = Math.round(back.image.width * front.height / back.image.height);
+    const both = document.createElement('canvas');
+    both.width = front.width + gap + width;
+    both.height = front.height;
+    const context = both.getContext('2d');
+    context.drawImage(front, 0, 0);
+    context.drawImage(back.image, front.width + gap, 0, width, front.height);
+    return both;
+  }
+
+  // A PDF page holds one side of a card as a JPEG, at the card's printed size.
+  async function pdfPage(source, widthMm) {
+    const scale = Math.min(1, MAX_PIXELS / Math.max(source.width, source.height));
     const flat = document.createElement('canvas');
-    flat.width = card.canvas.width;
-    flat.height = card.canvas.height;
+    flat.width = Math.round(source.width * scale);
+    flat.height = Math.round(source.height * scale);
     const context = flat.getContext('2d');
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, flat.width, flat.height);
-    context.drawImage(card.canvas, 0, 0);
-    const width = card.design.widthMm * 72 / 25.4;
+    context.drawImage(source, 0, 0, flat.width, flat.height);
+    const width = widthMm * 72 / 25.4;
     return { jpeg: await bytesOf(await toBlob(flat, 'image/jpeg')), pixels: [flat.width, flat.height],
       width: width.toFixed(2), height: (width * flat.height / flat.width).toFixed(2) };
+  }
+
+  // The front page and, if there is one, the back page. backs keeps the back pages already made,
+  // so a PDF of many cards stores the back picture only once.
+  async function pdfPages(person, backs) {
+    const card = cardCanvas(person);
+    const widthMm = card.design.widthMm;
+    const pages = [await pdfPage(card.canvas, widthMm)];
+    if (designs[BACK]) {
+      backs[widthMm] = backs[widthMm] || await pdfPage(designs[BACK].image, widthMm);
+      pages.push(backs[widthMm]);
+    }
+    return pages;
   }
 
   function makePdf(pages) {
@@ -648,23 +805,30 @@
     };
     add('%PDF-1.4\n');
     object(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    object(2, '<< /Type /Pages /Count ' + pages.length + ' /Kids ['
-      + pages.map(function (page, index) { return (3 + index * 3) + ' 0 R'; }).join(' ') + '] >>');
-    pages.forEach(function (page, index) {
-      const first = 3 + index * 3;
-      object(first, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + page.width + ' ' + page.height + '] '
-        + '/Resources << /XObject << /Card ' + (first + 2) + ' 0 R >> >> /Contents ' + (first + 1) + ' 0 R >>');
-      object(first + 1, '', encoder.encode('q ' + page.width + ' 0 0 ' + page.height + ' 0 0 cm /Card Do Q'));
-      object(first + 2, '/Type /XObject /Subtype /Image /Width ' + page.pixels[0] + ' /Height ' + page.pixels[1]
-        + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode', page.jpeg);
+    let next = 3;
+    const pictures = new Map();
+    const kids = pages.map(function (page) {
+      const number = next++;
+      const drawing = next++;
+      let picture = pictures.get(page.jpeg);
+      if (!picture) {
+        picture = next++;
+        pictures.set(page.jpeg, picture);
+        object(picture, '/Type /XObject /Subtype /Image /Width ' + page.pixels[0] + ' /Height ' + page.pixels[1]
+          + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode', page.jpeg);
+      }
+      object(number, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + page.width + ' ' + page.height + '] '
+        + '/Resources << /XObject << /Card ' + picture + ' 0 R >> >> /Contents ' + drawing + ' 0 R >>');
+      object(drawing, '', encoder.encode('q ' + page.width + ' 0 0 ' + page.height + ' 0 0 cm /Card Do Q'));
+      return number + ' 0 R';
     });
-    const count = 3 + pages.length * 3;
+    object(2, '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + kids.join(' ') + '] >>');
     const table = length;
-    add('xref\n0 ' + count + '\n0000000000 65535 f \n');
-    for (let number = 1; number < count; number++) {
+    add('xref\n0 ' + next + '\n0000000000 65535 f \n');
+    for (let number = 1; number < next; number++) {
       add(String(offsets[number]).padStart(10, '0') + ' 00000 n \n');
     }
-    add('trailer\n<< /Size ' + count + ' /Root 1 0 R >>\nstartxref\n' + table + '\n%%EOF');
+    add('trailer\n<< /Size ' + next + ' /Root 1 0 R >>\nstartxref\n' + table + '\n%%EOF');
     return new Blob(parts, { type: 'application/pdf' });
   }
 
@@ -732,10 +896,13 @@
     window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
   }
 
+  async function cardFile(person, type, backs) {
+    return type === 'png' ? toBlob(pngCanvas(person), 'image/png') : makePdf(await pdfPages(person, backs));
+  }
+
   async function exportOne(person, type) {
     try {
-      const blob = type === 'png' ? await toBlob(cardCanvas(person).canvas, 'image/png') : makePdf([await pdfPage(person)]);
-      download(blob, fileName(person, type));
+      download(await cardFile(person, type, {}), fileName(person, type));
       say('Downloaded ' + fileName(person, type));
     } catch (error) {
       say(error.message);
@@ -758,13 +925,14 @@
     all.forEach(function (item) { item.disabled = true; });
     try {
       const results = [];
+      const backs = {};
       for (let index = 0; index < list.length; index++) {
         say('Making card ' + (index + 1) + ' of ' + list.length + '…');
         const person = list[index];
         if (kind === 'sheet') {
-          results.push(await pdfPage(person));
+          results.push.apply(results, await pdfPages(person, backs));
         } else {
-          const blob = kind === 'png' ? await toBlob(cardCanvas(person).canvas, 'image/png') : makePdf([await pdfPage(person)]);
+          const blob = await cardFile(person, kind, backs);
           results.push({ name: fileName(person, kind), bytes: await bytesOf(blob) });
         }
       }
@@ -785,14 +953,49 @@
   $('export-pdf').addEventListener('click', function () { exportAll(this, 'pdf'); });
   $('export-sheet').addEventListener('click', function () { exportAll(this, 'sheet'); });
 
-  // Called each time the ID Cards page is opened.
-  window.openIdCards = async function () {
+  function ready() {
     if (!loading) {
       loading = loadDesigns().catch(function (error) {
         console.error(error);
         say('Designs saved in this browser could not be read.');
       });
     }
+    return loading;
+  }
+
+  // The PNG and PDF buttons beside a name in the RSVP and Registrations tables.
+  window.idCardButtons = function (record, form) {
+    const box = document.createElement('div');
+    box.className = 'card-buttons';
+    ['png', 'pdf'].forEach(function (type) {
+      const label = 'ID ' + type.toUpperCase();
+      const control = button(label, async function () {
+        control.disabled = true;
+        control.textContent = 'Making…';
+        try {
+          await ready();
+          // Details corrected on the ID Cards page are used in place of the form's.
+          if (!listed) {
+            await peopleRequest().catch(console.error);
+          }
+          const person = people.find(function (entry) { return entry.id === String(record.id); })
+            || (form === 'rsvp' ? fromForm(record, record.title, 'Invitee')
+              : fromForm(record, record.designation || record.role, 'Delegate'));
+          download(await cardFile(person, type, {}), fileName(person, type));
+        } catch (error) {
+          window.alert(error.message);
+        }
+        control.textContent = label;
+        control.disabled = false;
+      });
+      box.appendChild(control);
+    });
+    return box;
+  };
+
+  // Called each time the ID Cards page is opened.
+  window.openIdCards = async function () {
+    ready();
     renderPeople();
     // The list and the saved templates load side by side, so neither waits for the other.
     loading.then(refresh);

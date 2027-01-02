@@ -1,3 +1,7 @@
 .dev.vars
 .wrangler/
 node_modules/
+
+# Full-size card artwork: too large to deploy. The app uses card-front.png and card-back.png.
+public/id-card/id-front.png
+public/id-card/id-back.png

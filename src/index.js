@@ -1,4 +1,4 @@
-// Routes: /rsvp and POST /api/rsvp are public; everything else needs an admin login.
+// Routes: /rsvp, /register, /schedule and the two form POSTs are public; everything else needs an admin login.
 // Secrets: ADMIN_USERS ("id:password,id2:password2"), SESSION_SECRET, APPS_SCRIPT_URL, APPS_SCRIPT_KEY.
 // The super admin (ID "admin", or SUPERADMIN_ID) can do everything, including creating other logins.
 // Every other login sees and does only what the super admin ticks on the Users page.
@@ -23,6 +23,9 @@ export default {
     }
     if (path === '/register' || path === '/register.html') {
       return env.ASSETS.fetch(new Request(new URL('/register', url), request));
+    }
+    if (path === '/schedule' || path === '/schedule.html') {
+      return env.ASSETS.fetch(new Request(new URL('/schedule', url), request));
     }
     if (path === '/logos/gbu-weblogo.png' || path === '/logos/uoe.png' || path === '/logos/gbu-building.jpg'
       || path === '/logos/govt-gujarat-web.png' || path === '/logos/dst-web.png') {
@@ -301,7 +304,7 @@ async function sheetUsers(env, fresh) {
   return userCache.users;
 }
 
-const CARD_CATEGORIES = ['Volunteer', 'Participant', 'Speaker', 'Delegate'];
+const CARD_CATEGORIES = ['Speaker', 'Invitee', 'Delegate', 'Committee Member', 'Volunteer', 'GBU Member'];
 
 // The ID card list: GET returns it; POST adds or changes people, or removes one.
 async function managePeople(request, env) {
